@@ -1,0 +1,21 @@
+# Dependencies
+node_modules
+
+# Build outputs & TypeScript caches
+dist
+dist-ssr
+*.tsbuildinfo
+
+# Environment files (keep .env.example in Git)
+.env
+.env.local
+.env.*.local
+
+# Logs & OS / Editor files
+logs
+*.log
+npm-debug.log*
+.DS_Store
+*.local
+.vscode/*
+!.vscode/extensions.json

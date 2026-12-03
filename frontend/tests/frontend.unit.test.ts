@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { getAqiLevel } from '../src/utils/aqi.ts'
+import {
+  buildHashRoute,
+  canAccessPage,
+  parseHashRoute,
+  resolveAccessiblePage,
+} from '../src/utils/urlState.ts'
+import {
+  buildAmphoeTooltipHtml,
+  escapeHtml,
+} from '../src/features/map/utils/mapTooltips.ts'
+
+test('getAqiLevel maps PM2.5 boundary values accurately', () => {
+  assert.equal(getAqiLevel(0).key, 'very-good')
+  assert.equal(getAqiLevel(15.0).key, 'very-good')
+  assert.equal(getAqiLevel(15.1).key, 'good')
+  assert.equal(getAqiLevel(25.0).key, 'good')
+  assert.equal(getAqiLevel(25.1).key, 'moderate')
+  assert.equal(getAqiLevel(37.5).key, 'moderate')
+  assert.equal(getAqiLevel(37.6).key, 'sensitive')
+  assert.equal(getAqiLevel(75.0).key, 'sensitive')
+  assert.equal(getAqiLevel(75.1).key, 'unhealthy')
+})
+
+test('urlState parses and builds hash routes with query parameters', () => {
+  const parsed = parseHashRoute('#/map?amphoe=3301&tambon=330101')
+  assert.equal(parsed.page, 'map')
+  assert.deepEqual(parsed.params, { amphoe: '3301', tambon: '330101' })
+
+  const built = buildHashRoute('public', { area: '330101', empty: null })
+  assert.equal(built, '#/public?area=330101')
+
+  const fallback = parseHashRoute('#/unknown-route')
+  assert.equal(fallback.page, 'public')
+})
+
+test('Role-isolation guards restrict admin and json inspector to admin role', () => {
+  const officer = {
+    id: 2,
+    username: 'officer',
+    role: 'user' as const,
+    fullName: 'เจ้าหน้าที่',
+    organization: 'สสอ.',
+  }
+  const admin = { ...officer, id: 1, username: 'admin', role: 'admin' as const }
+
+  assert.equal(canAccessPage('public', null), true)
+  assert.equal(canAccessPage('map', null), false)
+  assert.equal(canAccessPage('map', officer), true)
+  assert.equal(canAccessPage('admin', officer), false)
+  assert.equal(canAccessPage('json', officer), false)
+  assert.equal(canAccessPage('admin', admin), true)
+  assert.equal(canAccessPage('json', admin), true)
+
+  const officerAdminCheck = resolveAccessiblePage('admin', officer)
+  assert.equal(officerAdminCheck.restricted, true)
+  const adminCheck = resolveAccessiblePage('admin', admin)
+  assert.equal(adminCheck.restricted, false)
+})
+
+test('escapeHtml neutralizes HTML injection in Leaflet tooltips', () => {
+  const dirty = '<img src=x onerror="alert(1)">'
+  const clean = escapeHtml(dirty)
+  assert.equal(clean.includes('<'), false)
+  assert.equal(clean.includes('>'), false)
+
+  const html = buildAmphoeTooltipHtml({
+    nameTh: dirty,
+    nameEn: 'Test',
+    code: '3301',
+    pmVal: 28.4,
+    avg24: 26.1,
+    aqi: getAqiLevel(28.4),
+    sensorCount: 2,
+  })
+  assert.equal(html.includes('<img'), false)
+  assert.equal(html.includes('28.4 µg/m³'), true)
+})

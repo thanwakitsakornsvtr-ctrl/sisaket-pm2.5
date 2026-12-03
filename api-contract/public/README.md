@@ -1,0 +1,22 @@
+# API Contract: `public`
+
+> โมดูลสำหรับประชาชนทั่วไป (Public Citizen Portal) — อ้างอิง `backend/src/routes/public.routes.ts`
+
+## Module Endpoint Index
+| Method | Path | หน้าที่ | Auth / Role |
+| --- | --- | --- | --- |
+| `GET` | `/api/public/overview` | ดึงภาพรวม PM2.5 ทั้งจังหวัด คำแนะนำ 5 กลุ่ม และพยากรณ์ 24–48 ชม. | Public |
+| `GET` | `/api/public/area/:code` | ดึงข้อมูลเฉพาะรหัสอำเภอ (4 หลัก) หรือตำบล (6 หลัก) | Public |
+| `GET` | `/api/public/locate?lat=&lng=` | ระบุพื้นที่ศรีสะเกษจากพิกัด GPS (Point-in-Polygon) | Public |
+| `GET` | `/api/public/search?q=` | ค้นหาตำบล อำเภอ จุดเซนเซอร์ หรือ POI (โรงเรียน/รพ.สต./หมู่บ้าน) | Public |
+
+## Shared Response Schema (`PublicAreaPayload`)
+- `areaCode`, `level` (`province` | `amphoe` | `tambon`), `nameTh`, `parentCode`, `parentNameTh`
+- `pm25`, `pm25Avg24h`, `recordedAt`
+- `guidance`: `{ levelKey, labelTh, color, groups: [{ group, action, level }] }`
+- `hasGroundSensor`, `groundSensorCount`, `groundSensors`, `trustNote`, `avgWindSpeedKmh`, `forecast`
+
+## Error Responses
+- `400`: พิกัด `lat`/`lng` ไม่ถูกต้อง (`/locate`)
+- `404`: ไม่พบรหัสพื้นที่ที่ระบุ (`/area/:code`)
+- `503`: ยังไม่มีข้อมูล PM2.5 ในฐานข้อมูล (`/overview`)

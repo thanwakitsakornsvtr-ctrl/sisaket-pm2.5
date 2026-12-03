@@ -1,0 +1,595 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LoginModal } from './components/LoginModal'
+import {
+  PublicHeader,
+  WorkspaceSidebar,
+  WorkspaceTopbar,
+  type AppPage,
+} from './components/Navbar'
+import { ConfirmDialog } from './components/ui/ConfirmDialog'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import {
+  ErrorState,
+  LoadingSkeleton,
+  PartialBanner,
+} from './components/ui/PageState'
+import { ENV } from './config/env'
+import { RequireRole } from './guards/RequireRole'
+import { PublicPortalPage } from './pages/PublicPortalPage'
+import {
+  agencyRepository,
+  authRepository,
+} from './services/agency/agencyRepository'
+import {
+  getStoredToken,
+  isAbortError,
+  setStoredToken,
+  setUnauthorizedListener,
+} from './services/client'
+import {
+  fetchSisaketGeoJson,
+  fetchSisaketPm25Data,
+} from './services/gistdaService'
+import {
+  fetchOpenMeteoComparison,
+  fetchSisaketGroundSensors,
+} from './services/verificationService'
+import type {
+  AgencyDashboardPayload,
+  AuthUser,
+  GroundSensorSite,
+  LocationSelection,
+  OpenMeteoComparison,
+  SisaketDataset,
+  SisaketGeoData,
+} from './types/pm25'
+import { getGeometryCentroid } from './utils/geo'
+import {
+  buildHashRoute,
+  parseHashRoute,
+  resolveAccessiblePage,
+  syncHashParams,
+} from './utils/urlState'
+
+// Role-Isolated Lazy Chunks: Public portal never downloads Leaflet, Agency, or Admin code
+const OverviewPage = lazy(() =>
+  import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage }))
+)
+const MapPage = lazy(() =>
+  import('./pages/MapPage').then((m) => ({ default: m.MapPage }))
+)
+const AgencyToolsPage = lazy(() =>
+  import('./pages/AgencyToolsPage').then((m) => ({ default: m.AgencyToolsPage }))
+)
+const MethodologyPage = lazy(() =>
+  import('./pages/MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
+)
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
+)
+const JsonInspectorPage = lazy(() =>
+  import('./pages/JsonInspectorPage').then((m) => ({
+    default: m.JsonInspectorPage,
+  }))
+)
+
+const THEME_STORAGE_KEY = 'sisaket_pm25_theme'
+
+function getInitialTheme(): 'light' | 'dark' {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
+export function App() {
+  const initialRoute = useMemo(() => parseHashRoute(window.location.hash), [])
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false)
+
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null)
+  const authUserRef = useRef<AuthUser | null>(authUser)
+  authUserRef.current = authUser
+  const [authChecked, setAuthChecked] = useState<boolean>(false)
+  const [loginOpen, setLoginOpen] = useState<boolean>(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState<boolean>(false)
+  const [sessionMessage, setSessionMessage] = useState<string | null>(null)
+  const [intendedPage, setIntendedPage] = useState<AppPage | null>(null)
+
+  const [activePage, setActivePage] = useState<AppPage>(initialRoute.page)
+  const [publicAreaCode, setPublicAreaCode] = useState<string | null>(
+    initialRoute.params.area ?? null
+  )
+  const [agencyTab, setAgencyTab] = useState<'alerts' | 'history' | 'hotspots'>(
+    (initialRoute.params.tab as 'alerts' | 'history' | 'hotspots') || 'alerts'
+  )
+  const [adminTab, setAdminTab] = useState<'users' | 'system'>(
+    (initialRoute.params.tab as 'users' | 'system') || 'users'
+  )
+
+  const [dataset, setDataset] = useState<SisaketDataset | null>(null)
+  const [geoData, setGeoData] = useState<SisaketGeoData | null>(null)
+  const [groundSensors, setGroundSensors] = useState<GroundSensorSite[]>([])
+  const [groundSource, setGroundSource] = useState<
+    'live-cmuccdc' | 'snapshot-fallback' | undefined
+  >(undefined)
+  const [agencyData, setAgencyData] = useState<AgencyDashboardPayload | null>(
+    null
+  )
+  const [agencyPartialError, setAgencyPartialError] = useState<string | null>(null)
+  const [openMeteo, setOpenMeteo] = useState<OpenMeteoComparison | null>(null)
+  const [openMeteoLoading, setOpenMeteoLoading] = useState<boolean>(false)
+
+  const [loading, setLoading] = useState<boolean>(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [selection, setSelection] = useState<LocationSelection>({
+    amphoeId: initialRoute.params.amphoe ? Number(initialRoute.params.amphoe) : null,
+    tambonId: initialRoute.params.tambon ? Number(initialRoute.params.tambon) : null,
+    searchQuery: '',
+  })
+
+  // Apply theme attribute to root HTML
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // ignore
+    }
+  }, [theme])
+
+  // Global 401 session expiration listener
+  useEffect(() => {
+    setUnauthorizedListener(() => {
+      authUserRef.current = null
+      setAuthUser(null)
+      setAgencyData(null)
+      setSessionMessage('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง')
+      setIntendedPage(activePage !== 'public' ? activePage : 'overview')
+      setLoginOpen(true)
+    })
+    return () => setUnauthorizedListener(null)
+  }, [activePage])
+
+  // Check existing JWT session on startup
+  useEffect(() => {
+    const token = getStoredToken()
+    if (!token) {
+      setAuthChecked(true)
+      return
+    }
+    const controller = new AbortController()
+    authRepository
+      .me(controller.signal)
+      .then((res) => {
+        authUserRef.current = res.user
+        setAuthUser(res.user)
+        const parsed = parseHashRoute(window.location.hash)
+        const resolved = resolveAccessiblePage(parsed.page, res.user)
+        setActivePage(resolved.page === 'public' && window.location.hash === '' ? 'overview' : resolved.page)
+      })
+      .catch((err) => {
+        if (isAbortError(err)) return
+        setStoredToken(null)
+        authUserRef.current = null
+        setAuthUser(null)
+      })
+      .finally(() => setAuthChecked(true))
+    return () => controller.abort()
+  }, [])
+
+  const handleChangePage = useCallback(
+    (page: AppPage) => {
+      if (!authUser && page !== 'public') {
+        setIntendedPage(page)
+        setSessionMessage(null)
+        setLoginOpen(true)
+        return
+      }
+      setActivePage(page)
+      if (page === 'public') {
+        window.location.hash = buildHashRoute('public', { area: publicAreaCode })
+      } else if (page === 'map' || page === 'overview') {
+        window.location.hash = buildHashRoute(page, {
+          amphoe: selection.amphoeId,
+          tambon: selection.tambonId,
+        })
+      } else if (page === 'agency') {
+        window.location.hash = buildHashRoute('agency', { tab: agencyTab })
+      } else if (page === 'admin') {
+        window.location.hash = buildHashRoute('admin', { tab: adminTab })
+      } else {
+        window.location.hash = buildHashRoute(page)
+      }
+    },
+    [authUser, publicAreaCode, selection.amphoeId, selection.tambonId, agencyTab, adminTab]
+  )
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseHashRoute(window.location.hash)
+      if (!authUserRef.current && parsed.page !== 'public') {
+        setIntendedPage(parsed.page)
+        setLoginOpen(true)
+        setActivePage('public')
+        return
+      }
+      setActivePage(parsed.page)
+      if (parsed.page === 'public') {
+        setPublicAreaCode(parsed.params.area ?? null)
+      } else if (parsed.page === 'map' || parsed.page === 'overview') {
+        setSelection((prev) => ({
+          ...prev,
+          amphoeId: parsed.params.amphoe ? Number(parsed.params.amphoe) : null,
+          tambonId: parsed.params.tambon ? Number(parsed.params.tambon) : null,
+        }))
+      }
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  // Sync URL query params when selection changes inside logged-in views
+  const handleChangeSelection = useCallback(
+    (next: LocationSelection) => {
+      setSelection(next)
+      if (activePage === 'map' || activePage === 'overview') {
+        syncHashParams(activePage, {
+          amphoe: next.amphoeId,
+          tambon: next.tambonId,
+        })
+      }
+    },
+    [activePage]
+  )
+
+  const loadAgencySuite = useCallback(async () => {
+    if (!authUser) return
+    setLoading(true)
+    setError(null)
+    setAgencyPartialError(null)
+    try {
+      const geo = geoData ?? (await fetchSisaketGeoJson())
+      if (!geoData) setGeoData(geo)
+
+      const [pmData, sensorRes, agRes] = await Promise.all([
+        fetchSisaketPm25Data(),
+        fetchSisaketGroundSensors(geo),
+        agencyRepository.dashboard().catch((err) => {
+          setAgencyPartialError(
+            err instanceof Error
+              ? err.message
+              : 'ไม่สามารถโหลดข้อมูลศูนย์เฝ้าระวังจากฐานข้อมูลได้'
+          )
+          return null
+        }),
+      ])
+
+      setDataset(pmData)
+      setGroundSensors(sensorRes.sites)
+      setGroundSource(sensorRes.source)
+      if (agRes) setAgencyData(agRes)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'เกิดข้อผิดพลาดในการโหลดข้อมูลระบบหน่วยงาน'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [authUser, geoData])
+
+  useEffect(() => {
+    if (authUser && activePage !== 'public') {
+      void loadAgencySuite()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser, activePage === 'public'])
+
+  const focusCentroid = useMemo(() => {
+    if (!geoData) {
+      return { lat: ENV.map.centerLat, lng: ENV.map.centerLng }
+    }
+    if (activePage === 'map') {
+      if (selection.tambonId !== null) {
+        const f = geoData.subdistricts.features.find(
+          (item) => String(item.properties.code) === String(selection.tambonId)
+        )
+        if (f) return getGeometryCentroid(f.geometry)
+      }
+      if (selection.amphoeId !== null) {
+        const f = geoData.districts.features.find(
+          (item) => String(item.properties.code) === String(selection.amphoeId)
+        )
+        if (f) return getGeometryCentroid(f.geometry)
+      }
+    }
+    const provFeature = geoData.province.features[0]
+    return provFeature
+      ? getGeometryCentroid(provFeature.geometry)
+      : { lat: ENV.map.centerLat, lng: ENV.map.centerLng }
+  }, [geoData, activePage, selection.amphoeId, selection.tambonId])
+
+  useEffect(() => {
+    if (!authUser || activePage === 'public') return
+    let cancelled = false
+    setOpenMeteoLoading(true)
+    fetchOpenMeteoComparison(focusCentroid.lat, focusCentroid.lng)
+      .then((res) => {
+        if (!cancelled) setOpenMeteo(res)
+      })
+      .catch(() => {
+        if (!cancelled) setOpenMeteo(null)
+      })
+      .finally(() => {
+        if (!cancelled) setOpenMeteoLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [authUser, activePage, focusCentroid.lat, focusCentroid.lng])
+
+  const handleLogout = () => {
+    setStoredToken(null)
+    authUserRef.current = null
+    setAuthUser(null)
+    setAgencyData(null)
+    setIntendedPage(null)
+    setActivePage('public')
+    window.location.hash = buildHashRoute('public', { area: publicAreaCode })
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="app-shell">
+        <LoadingSkeleton variant="portal" message="กำลังตรวจสอบสิทธิ์การใช้งาน..." />
+      </div>
+    )
+  }
+
+  const isPublicView = !authUser || activePage === 'public'
+
+  const renderWorkspaceContent = () => {
+    if (loading && !dataset) {
+      return (
+        <LoadingSkeleton
+          variant={activePage === 'map' ? 'map' : 'workspace'}
+          message="กำลังโหลดข้อมูลระบบหน่วยงานจังหวัดศรีสะเกษ..."
+        />
+      )
+    }
+
+    if (error && !dataset) {
+      return (
+        <main className="page-container page-container-narrow">
+          <ErrorState
+            message={error}
+            onRetry={() => void loadAgencySuite()}
+            onBack={() => handleChangePage('public')}
+            backLabel="กลับหน้าประชาชน"
+          />
+        </main>
+      )
+    }
+
+    if (!dataset || !geoData) return null
+
+    if (activePage === 'admin') {
+      return (
+        <RequireRole
+          user={authUser}
+          allowedRoles={['admin']}
+          onGoHome={() => handleChangePage('overview')}
+        >
+          <AdminPage
+            currentUserId={authUser!.id}
+            onDataCollected={loadAgencySuite}
+            initialTab={adminTab}
+            onTabChange={(tab) => {
+              setAdminTab(tab)
+              syncHashParams('admin', { tab })
+            }}
+          />
+        </RequireRole>
+      )
+    }
+
+    if (activePage === 'json') {
+      return (
+        <RequireRole
+          user={authUser}
+          allowedRoles={['admin']}
+          onGoHome={() => handleChangePage('overview')}
+        >
+          <JsonInspectorPage
+            dataset={dataset}
+            groundSensors={groundSensors}
+            openMeteo={openMeteo}
+            selection={selection}
+            onChangeSelection={handleChangeSelection}
+          />
+        </RequireRole>
+      )
+    }
+
+    if (activePage === 'overview') {
+      return (
+        <OverviewPage
+          dataset={dataset}
+          groundSensors={groundSensors}
+          openMeteo={openMeteo}
+          openMeteoLoading={openMeteoLoading}
+          selectedAmphoeId={selection.amphoeId}
+          onSelectAmphoe={(amphoeId) =>
+            handleChangeSelection({ ...selection, amphoeId, tambonId: null })
+          }
+          onOpenOnMap={({ amphoeId, tambonId }) => {
+            setSelection((prev) => ({ ...prev, amphoeId, tambonId }))
+            setActivePage('map')
+            window.location.hash = buildHashRoute('map', {
+              amphoe: amphoeId,
+              tambon: tambonId,
+            })
+          }}
+        />
+      )
+    }
+
+    if (activePage === 'map') {
+      return (
+        <MapPage
+          dataset={dataset}
+          geoData={geoData}
+          groundSensors={groundSensors}
+          windVectors={agencyData?.windVectors ?? []}
+          hotspots={agencyData?.hotspots ?? []}
+          hotspotConfigured={agencyData?.hotspotConfig.configured ?? false}
+          openMeteo={openMeteo}
+          openMeteoLoading={openMeteoLoading}
+          selection={selection}
+          onChangeSelection={handleChangeSelection}
+        />
+      )
+    }
+
+    if (activePage === 'agency') {
+      return (
+        <AgencyToolsPage
+          agencyData={agencyData}
+          onRefreshAgency={loadAgencySuite}
+          initialTab={agencyTab}
+          onTabChange={(tab) => {
+            setAgencyTab(tab)
+            syncHashParams('agency', { tab })
+          }}
+        />
+      )
+    }
+
+    return (
+      <MethodologyPage
+        dataset={dataset}
+        groundSensors={groundSensors}
+        groundSource={groundSource}
+      />
+    )
+  }
+
+  return (
+    <ErrorBoundary onReset={() => void loadAgencySuite()}>
+      {isPublicView ? (
+        <div className="app-shell">
+          <PublicHeader
+            authUser={authUser}
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onOpenLogin={() => {
+              setSessionMessage(null)
+              setLoginOpen(true)
+            }}
+            onEnterWorkspace={() => handleChangePage('overview')}
+          />
+
+          <PublicPortalPage
+            initialAreaCode={publicAreaCode}
+            onAreaCodeChange={(code) => {
+              setPublicAreaCode(code)
+              if (activePage === 'public') {
+                syncHashParams('public', { area: code })
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <div className={`workspace-shell ${activePage === 'map' ? 'app-shell-map' : ''}`}>
+          <WorkspaceSidebar
+            activePage={activePage}
+            onChangePage={handleChangePage}
+            authUser={authUser!}
+            onLogout={() => setLogoutConfirmOpen(true)}
+            activeAlertCount={agencyData?.activeAlertCount ?? 0}
+            mobileSidebarOpen={mobileSidebarOpen}
+            onToggleMobileSidebar={setMobileSidebarOpen}
+            desktopCollapsed={desktopCollapsed}
+            onToggleDesktopCollapsed={() => setDesktopCollapsed((c) => !c)}
+          />
+
+          <div className="workspace-main">
+            <WorkspaceTopbar
+              activePage={activePage}
+              source={dataset?.source}
+              datetimeThai={dataset?.datetimeThai}
+              health={dataset?.health}
+              loading={loading}
+              onRefresh={() => void loadAgencySuite()}
+              theme={theme}
+              onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              mobileSidebarOpen={mobileSidebarOpen}
+              onToggleMobileSidebar={setMobileSidebarOpen}
+            />
+
+            {agencyPartialError && activePage !== 'map' && (
+              <div className="page-container" style={{ paddingBottom: 0, flex: 'none' }}>
+                <PartialBanner
+                  message={agencyPartialError}
+                  onRetry={() => void loadAgencySuite()}
+                />
+              </div>
+            )}
+
+            <Suspense
+              fallback={
+                <LoadingSkeleton
+                  variant={activePage === 'map' ? 'map' : 'workspace'}
+                  message="กำลังเปิดหน้าจอ..."
+                />
+              }
+            >
+              {renderWorkspaceContent()}
+            </Suspense>
+          </div>
+        </div>
+      )}
+
+      <LoginModal
+        open={loginOpen}
+        sessionMessage={sessionMessage}
+        onClose={() => {
+          setLoginOpen(false)
+          setSessionMessage(null)
+        }}
+        onSuccess={(user) => {
+          authUserRef.current = user
+          setAuthUser(user)
+          setLoginOpen(false)
+          setSessionMessage(null)
+          const target = intendedPage ?? 'overview'
+          setIntendedPage(null)
+          const resolved = resolveAccessiblePage(target, user)
+          setActivePage(resolved.page)
+          window.location.hash = buildHashRoute(resolved.page)
+        }}
+      />
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        tone="danger"
+        title="ยืนยันการออกจากระบบ"
+        description={`ต้องการออกจากระบบบัญชี “${authUser?.username ?? ''}” และกลับไปยังหน้าสำหรับประชาชนหรือไม่?`}
+        confirmLabel="ออกจากระบบ"
+        cancelLabel="อยู่ต่อ"
+        onConfirm={() => {
+          setLogoutConfirmOpen(false)
+          handleLogout()
+        }}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
+    </ErrorBoundary>
+  )
+}
+
+export default App

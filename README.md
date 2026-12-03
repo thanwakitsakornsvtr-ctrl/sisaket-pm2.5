@@ -21,12 +21,16 @@
 - **Open-Meteo Air Quality & Weather:** แบบจำลอง Copernicus CAMS สำหรับสอบทานข้ามโมเดล + ทิศทาง/ความเร็วลม 22 อำเภอ
 - **NASA FIRMS (เตรียมพร้อมรองรับ `NASA_FIRMS_MAP_KEY`):** ข้อมูลจุดความร้อน (Hotspots)
 
+## โครงสร้างโปรเจกต์
+- `frontend/` — Frontend (React 19 + Vite 6 + TypeScript + Leaflet)
+- `backend/` — Backend API & SQLite Collector (Node.js + Express + `node:sqlite`)
+- Root `package.json` — ตัวกลางสำหรับติดตั้ง รัน ทดสอบ และบิลด์ทั้งระบบ
+
 ## การติดตั้งและรันโปรเจกต์
 
 ```bash
 # 1. ติดตั้ง dependencies ทั้ง Frontend และ Backend
-npm install
-npm --prefix server install
+npm run install:all
 
 # 2. สร้างไฟล์ .env จากตัวอย่างและตั้งรหัสผ่าน/คีย์
 cp .env.example .env
@@ -35,12 +39,19 @@ cp .env.example .env
 npm run seed
 
 # 4. รัน Backend และ Frontend (แยก 2 Terminal)
-npm run dev:server
-npm run dev
+npm run dev:backend
+npm run dev:frontend
 ```
 
-## Build ตรวจสอบทั้งระบบ
+## Build และตรวจสอบคุณภาพทั้งระบบ
 
 ```bash
+npm test
 npm run build:all
 ```
+
+## เอกสารสถาปัตยกรรมและสัญญา API
+- โครงสร้างไฟล์และโมดูล: [project-map.md](./project-map.md)
+- สถาปัตยกรรมระบบและ Role Isolation: [architecture.md](./architecture.md)
+- คู่มือคำสั่งทั้งหมด: [scripts.md](./scripts.md)
+- สัญญา API แยกตามโมดูล: [api-contract/README.md](./api-contract/README.md)

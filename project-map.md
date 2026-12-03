@@ -1,0 +1,29 @@
+# Project Map (แผนที่โครงสร้างโปรเจกต์)
+
+> อัปเดตล่าสุด: 2026-12-03
+
+## ภาพรวมโฟลเดอร์หลัก
+- `package.json` (Root Wrapper) — ตัวกลางสั่งรัน/บิลด์/ทดสอบข้าม `frontend/` และ `backend/`
+- `frontend/` — แอปพลิเคชัน React 19 + TypeScript + Vite 6 + Leaflet (`src/`, `public/`, `tests/`, `vite.config.ts`)
+- `backend/` — API Server Express + TypeScript + `node:sqlite` (`src/`, `data/sisaket.sqlite`)
+- `api-contract/` — สัญญา API กลางแยกตามโมดูล (`auth`, `public`, `agency`, `admin`)
+- `skills/` — มาตรฐานวิศวกรรมและสคริปต์ตรวจคุณภาพอัตโนมัติ
+
+## แผนที่โมดูลและไฟล์สำคัญ
+| Path | หน้าที่ | เชื่อมโยงกับ |
+| --- | --- | --- |
+| `frontend/vite.config.ts` | ตั้งค่า Vite, Proxy `/api/*`, และอ่าน `.env` จาก Root | `.env` |
+| `frontend/src/theme/tokens.css` | Semantic Design Tokens (Light/Dark, 8pt Grid, Motion, Reduced Motion) | `frontend/src/index.css` |
+| `frontend/src/services/client.ts` | HTTP Wrapper กลาง (Timeout, AbortSignal, `AppError`, 401 Handler) | `frontend/src/services/*` |
+| `frontend/src/services/public/publicRepository.ts` | API Repository สำหรับประชาชนทั่วไป (`public`) | `api-contract/public/README.md` |
+| `frontend/src/services/agency/agencyRepository.ts` | API Repository สำหรับ Auth & เจ้าหน้าที่หน่วยงาน (`user`, `admin`) | `api-contract/agency/README.md` |
+| `frontend/src/services/admin/adminRepository.ts` | API Repository สำหรับผู้ดูแลระบบ (`admin`) | `api-contract/admin/README.md` |
+| `frontend/src/guards/RequireRole.tsx` | Route & Role Guard แสดงสถานะ `403 Restricted` | `frontend/src/App.tsx` |
+| `frontend/src/utils/urlState.ts` | จัดการ Hash Routing + URL Query Deep-Linking | `frontend/src/App.tsx` |
+| `frontend/src/components/BrandMark.tsx` | โลโก้ Vector SVG ประจำระบบ PM2.5 ศรีสะเกษ | `frontend/src/components/Navbar.tsx` |
+| `frontend/src/components/ui/` | Reusable UI Primitives (`StatusBadge`, `PageState`, `SlideOverDrawer`, `ConfirmDialog`, `ErrorBoundary`) | `frontend/src/pages/` |
+| `frontend/src/features/map/` | Hooks & Sub-components ของแผนที่ GIS (`useLeafletMap`, `useMapLayers`, `mapTooltips`, `MapControlHud`, `MapDetailDrawer`, `MapLegend`) | `frontend/src/pages/MapPage.tsx` |
+| `frontend/tests/` | ชุดทดสอบอัตโนมัติฝั่ง Frontend (`node --test`) | `frontend/package.json` |
+| `backend/src/config/env.ts` | โหลด `.env` จาก Root และชี้ไฟล์ `backend/data/` กับ `frontend/public/` | `.env` |
+| `backend/src/routes/` | Express Routers (`auth`, `public`, `agency`, `admin`) | `api-contract/` |
+| `backend/src/db/` | SQLite Schema & Seed Script | `backend/data/sisaket.sqlite` |

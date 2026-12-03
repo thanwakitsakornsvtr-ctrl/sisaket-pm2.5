@@ -4,27 +4,16 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "dev:server": "npm --prefix server run dev",
-    "seed": "npm --prefix server run seed",
-    "collect": "npm --prefix server run collect",
-    "build": "tsc -b && vite build",
-    "build:all": "tsc -b && vite build && npm --prefix server run build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "leaflet": "^1.9.4",
-    "lucide-react": "^0.468.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
-  },
-  "devDependencies": {
-    "@types/leaflet": "^1.9.16",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.0.1",
-    "@types/react-dom": "^19.0.2",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "~5.7.2",
-    "vite": "^6.0.7"
+    "install:all": "npm --prefix frontend install && npm --prefix backend install",
+    "dev": "npm --prefix frontend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:server": "npm --prefix backend run dev",
+    "seed": "npm --prefix backend run seed",
+    "collect": "npm --prefix backend run collect",
+    "build": "npm --prefix frontend run build",
+    "build:all": "npm --prefix frontend run build && npm --prefix backend run build",
+    "preview": "npm --prefix frontend run preview",
+    "test": "npm --prefix frontend test"
   }
 }

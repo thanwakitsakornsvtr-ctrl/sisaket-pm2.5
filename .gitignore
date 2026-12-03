@@ -1,10 +1,15 @@
 # Dependencies
 node_modules
+server/node_modules
 
 # Build outputs & TypeScript caches
 dist
 dist-ssr
 *.tsbuildinfo
+
+# SQLite runtime database files
+server/data/*.sqlite
+server/data/*.sqlite-*
 
 # Environment files (keep .env.example in Git)
 .env

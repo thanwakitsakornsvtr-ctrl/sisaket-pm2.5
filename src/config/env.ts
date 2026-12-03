@@ -14,7 +14,7 @@ export const ENV = {
   app: {
     title: getStr(
       import.meta.env.VITE_APP_TITLE,
-      'PM2.5 จังหวัดศรีสะเกษ (GISTDA + GeoJSON)'
+      'PM2.5 จังหวัดศรีสะเกษ — Data Verification & Map'
     ),
   },
   province: {
@@ -37,6 +37,30 @@ export const ENV = {
       import.meta.env.VITE_SNAPSHOT_FALLBACK_URL,
       '/data/gistda-sisaket-snapshot.json'
     ),
+    staleThresholdMinutes: Math.max(
+      30,
+      getNum(import.meta.env.VITE_STALE_THRESHOLD_MINUTES, 120)
+    ),
+  },
+  cmuccdc: {
+    apiBaseUrl: getStr(
+      import.meta.env.VITE_CMUCCDC_API_BASE_URL,
+      'https://www.cmuccdc.org/api/ccdc'
+    ).replace(/\/+$/, ''),
+    proxyPath: getStr(
+      import.meta.env.VITE_CMUCCDC_PROXY_PATH,
+      '/api/cmuccdc'
+    ).replace(/\/+$/, ''),
+    fallbackUrl: getStr(
+      import.meta.env.VITE_CMUCCDC_FALLBACK_URL,
+      '/data/cmuccdc-sisaket-stations.json'
+    ),
+  },
+  openMeteo: {
+    apiBaseUrl: getStr(
+      import.meta.env.VITE_OPEN_METEO_API_BASE_URL,
+      'https://air-quality-api.open-meteo.com/v1'
+    ).replace(/\/+$/, ''),
   },
   geojson: {
     provinceUrl: getStr(
@@ -59,7 +83,7 @@ export const ENV = {
     ),
     attribution: getStr(
       import.meta.env.VITE_MAP_ATTRIBUTION,
-      '&copy; OpenStreetMap contributors | ข้อมูล PM2.5: GISTDA'
+      '&copy; OpenStreetMap contributors | GISTDA • CMUCCDC • Open-Meteo'
     ),
     centerLat: getNum(import.meta.env.VITE_MAP_CENTER_LAT, 15.05),
     centerLng: getNum(import.meta.env.VITE_MAP_CENTER_LNG, 104.33),

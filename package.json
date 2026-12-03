@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:server": "npm --prefix server run dev",
+    "seed": "npm --prefix server run seed",
+    "collect": "npm --prefix server run collect",
     "build": "tsc -b && vite build",
+    "build:all": "tsc -b && vite build && npm --prefix server run build",
     "preview": "vite preview"
   },
   "dependencies": {

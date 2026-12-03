@@ -1,4 +1,4 @@
-import type { AqiLevelKey, SimulationConfig } from '../types/pm25'
+import type { AqiLevelKey } from '../types/pm25'
 
 export interface AqiLevelInfo {
   key: AqiLevelKey
@@ -13,6 +13,7 @@ export interface AqiLevelInfo {
   adviceTh: string
 }
 
+// Thailand PCD / GISTDA PM2.5 5-level air quality index
 export const AQI_LEVELS: AqiLevelInfo[] = [
   {
     key: 'very-good',
@@ -83,39 +84,3 @@ export function getAqiLevel(pm25: number): AqiLevelInfo {
   if (pm25 <= 75.0) return AQI_LEVELS[3]
   return AQI_LEVELS[4]
 }
-
-export function applySimulation(
-  rawPm25: number,
-  sim: SimulationConfig
-): number {
-  if (!sim.enabled) return rawPm25
-  const val = rawPm25 * sim.multiplier + sim.offset
-  return Math.max(0, Number(val.toFixed(2)))
-}
-
-export const SIMULATION_PRESETS: SimulationConfig[] = [
-  {
-    enabled: false,
-    offset: 0,
-    multiplier: 1,
-    scenarioLabel: 'ค่าจริง GISTDA',
-  },
-  {
-    enabled: true,
-    offset: 15,
-    multiplier: 1.1,
-    scenarioLabel: 'จำลองฝุ่นปานกลาง (+15)',
-  },
-  {
-    enabled: true,
-    offset: 32,
-    multiplier: 1.35,
-    scenarioLabel: 'จำลองจุดความร้อน (+32)',
-  },
-  {
-    enabled: true,
-    offset: 60,
-    multiplier: 1.5,
-    scenarioLabel: 'จำลองวิกฤตหมอกควัน (+60)',
-  },
-]

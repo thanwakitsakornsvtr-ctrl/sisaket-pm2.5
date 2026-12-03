@@ -7,6 +7,7 @@ import {
   ExternalLink,
   RefreshCw,
   Server,
+  ShieldCheck,
 } from 'lucide-react'
 import { ENV } from '../config/env'
 import {
@@ -16,31 +17,41 @@ import {
 } from '../services/gistdaService'
 import type {
   AdminLevel,
+  GroundSensorSite,
   LocationSelection,
+  OpenMeteoComparison,
   SisaketDataset,
 } from '../types/pm25'
 
 interface JsonInspectorPageProps {
   dataset: SisaketDataset
+  groundSensors: GroundSensorSite[]
+  openMeteo: OpenMeteoComparison | null
   selection: LocationSelection
+  onChangeSelection: (next: LocationSelection) => void
 }
 
+type InspectSource = 'gistda' | 'cmuccdc' | 'open-meteo'
 type JsonScopeMode = 'filtered' | 'raw'
 
 const SCHEMA_FIELDS = [
   { key: 'pv_idn', desc: 'รหัสจังหวัดตามกรมการปกครอง (ศรีสะเกษ = 33)' },
   { key: 'ap_idn', desc: 'รหัสอำเภอ 4 หลัก (เช่น 3301 = เมืองศรีสะเกษ)' },
   { key: 'tb_idn', desc: 'รหัสตำบล 6 หลัก (เช่น 330101 = เมืองเหนือ)' },
-  { key: 'pm25', desc: 'ค่า PM2.5 รายชั่วโมงล่าสุดจาก GISTDA (µg/m³)' },
-  { key: 'pm25Avg24hr', desc: 'ค่าเฉลี่ย PM2.5 ย้อนหลัง 24 ชั่วโมง (µg/m³)' },
-  { key: 'dt', desc: 'วัน-เวลาของข้อมูลในรูปแบบ ISO UTC Timestamp' },
-  { key: 'datetimeThai', desc: 'วัน-เวลาภาษาไทยที่แสดงบนระบบเช็คฝุ่น' },
+  { key: 'pm25', desc: 'ค่าประมาณการ PM2.5 จากโมเดล GISTDA (µg/m³)' },
+  { key: 'pm25Avg24hr', desc: 'ค่าเฉลี่ยย้อนหลัง 24 ชั่วโมง (µg/m³)' },
+  { key: 'dustboy_id', desc: 'รหัสจุดติดตั้งเซนเซอร์ CMUCCDC DustBoy' },
+  { key: 'current.pm2_5', desc: 'ค่าจากโมเดล Copernicus CAMS (Open-Meteo)' },
 ]
 
 export function JsonInspectorPage({
   dataset,
+  groundSensors,
+  openMeteo,
   selection,
+  onChangeSelection,
 }: JsonInspectorPageProps) {
+  const [inspectSource, setInspectSource] = useState<InspectSource>('gistda')
   const [inspectLevel, setInspectLevel] = useState<AdminLevel>(() => {
     if (selection.tambonId !== null) return 'tambon'
     if (selection.amphoeId !== null) return 'amphoe'
@@ -52,7 +63,6 @@ export function JsonInspectorPage({
   const [rawError, setRawError] = useState<string | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
-  // Auto-align level when user picks an Amphoe or Tambon in the filter bar
   useEffect(() => {
     if (selection.tambonId !== null) {
       setInspectLevel('tambon')
@@ -66,14 +76,25 @@ export function JsonInspectorPage({
     dataset.amphoes[0]?.ap_idn ??
     ENV.province.defaultAmphoeCode
 
-  const endpointPath = useMemo(() => {
+  const gistdaEndpointPath = useMemo(() => {
     if (inspectLevel === 'province') return 'getPm25byProvince'
     if (inspectLevel === 'amphoe')
       return `getPm25byAmphoe?pv_idn=${ENV.province.code}`
     return `getPm25byTambon?ap_idn=${effectiveAmphoeId}`
   }, [inspectLevel, effectiveAmphoeId])
 
-  const fullApiUrl = `${GISTDA_BASE_URL}/${endpointPath}`
+  const activeApiUrl = useMemo(() => {
+    if (inspectSource === 'cmuccdc') {
+      return `${ENV.cmuccdc.apiBaseUrl}/stations`
+    }
+    if (inspectSource === 'open-meteo') {
+      return (
+        openMeteo?.apiUrl ??
+        `${ENV.openMeteo.apiBaseUrl}/air-quality?latitude=${ENV.map.centerLat}&longitude=${ENV.map.centerLng}&current=pm2_5,pm10&hourly=pm2_5&past_days=2&forecast_days=1&timezone=Asia%2FBangkok`
+      )
+    }
+    return `${GISTDA_BASE_URL}/${gistdaEndpointPath}`
+  }, [inspectSource, gistdaEndpointPath, openMeteo?.apiUrl])
 
   const loadRawEndpoint = useCallback(async (path: string) => {
     setLoadingRaw(true)
@@ -94,8 +115,10 @@ export function JsonInspectorPage({
   }, [])
 
   useEffect(() => {
-    void loadRawEndpoint(endpointPath)
-  }, [endpointPath, loadRawEndpoint])
+    if (inspectSource === 'gistda') {
+      void loadRawEndpoint(gistdaEndpointPath)
+    }
+  }, [inspectSource, gistdaEndpointPath, loadRawEndpoint])
 
   const selectedAmphoeObj = dataset.amphoes.find(
     (a) => a.ap_idn === effectiveAmphoeId
@@ -104,13 +127,35 @@ export function JsonInspectorPage({
     ? dataset.tambons.find((t) => t.tb_idn === selection.tambonId)
     : undefined
 
-  // Build clean filtered JSON matching selected area
   const filteredJsonPayload = useMemo(() => {
+    if (inspectSource === 'cmuccdc') {
+      const matched = selection.tambonId
+        ? groundSensors.filter((s) => s.tambonCode === selection.tambonId)
+        : selection.amphoeId
+          ? groundSensors.filter((s) => s.amphoeCode === selection.amphoeId)
+          : groundSensors
+      return {
+        apiCalled: `${ENV.cmuccdc.apiBaseUrl}/stations`,
+        note: 'คัดกรองพิกัดด้วย Point-in-Polygon กับขอบเขต GeoJSON ศรีสะเกษ (ตัดจุดซ้ำชื่อจังหวัดอื่นออก)',
+        count: matched.length,
+        data: matched,
+      }
+    }
+
+    if (inspectSource === 'open-meteo') {
+      return {
+        apiCalled: activeApiUrl,
+        model: 'Copernicus CAMS Global Atmospheric Composition',
+        data: openMeteo,
+      }
+    }
+
     const meta = {
-      apiCalled: fullApiUrl,
+      apiCalled: activeApiUrl,
+      methodology: 'GISTDA Satellite (Himawari AOD) + Meteorology Model',
       source: rawResult ? 'live-gistda' : dataset.source,
+      health: dataset.health,
       datetimeThai: dataset.datetimeThai,
-      datetimeEng: dataset.datetimeEng,
     }
 
     if (inspectLevel === 'province') {
@@ -148,7 +193,10 @@ export function JsonInspectorPage({
       data: tambonRows,
     }
   }, [
-    fullApiUrl,
+    inspectSource,
+    activeApiUrl,
+    groundSensors,
+    openMeteo,
     rawResult,
     dataset,
     inspectLevel,
@@ -160,11 +208,11 @@ export function JsonInspectorPage({
   ])
 
   const displayedJson = useMemo(() => {
-    if (scopeMode === 'raw' && rawResult) {
+    if (inspectSource === 'gistda' && scopeMode === 'raw' && rawResult) {
       return rawResult.payload
     }
     return filteredJsonPayload
-  }, [scopeMode, rawResult, filteredJsonPayload])
+  }, [inspectSource, scopeMode, rawResult, filteredJsonPayload])
 
   const formattedJsonText = useMemo(
     () => JSON.stringify(displayedJson, null, 2),
@@ -174,49 +222,54 @@ export function JsonInspectorPage({
   const handleCopy = async (key: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text)
-      setCopiedKey(key)
-      setTimeout(() => {
-        setCopiedKey((curr) => (curr === key ? null : curr))
-      }, 1800)
     } catch {
-      // Fallback for non-HTTPS clipboard restrictions
       const ta = document.createElement('textarea')
       ta.value = text
       document.body.appendChild(ta)
       ta.select()
       document.execCommand('copy')
       document.body.removeChild(ta)
-      setCopiedKey(key)
-      setTimeout(() => {
-        setCopiedKey((curr) => (curr === key ? null : curr))
-      }, 1800)
     }
+    setCopiedKey(key)
+    setTimeout(() => {
+      setCopiedKey((curr) => (curr === key ? null : curr))
+    }, 1800)
   }
 
   const allEndpoints = [
     {
       id: 'ep-prov',
-      label: `PM2.5 ระดับจังหวัด (กรอง${ENV.province.nameTh} pv_idn=${ENV.province.code})`,
+      label: `GISTDA จังหวัด (${ENV.province.nameTh} pv_idn=${ENV.province.code})`,
       url: `${GISTDA_BASE_URL}/getPm25byProvince`,
     },
     {
       id: 'ep-amp',
-      label: `PM2.5 ระดับอำเภอทั้งหมดใน${ENV.province.nameTh} (${dataset.amphoes.length} อำเภอ)`,
+      label: `GISTDA อำเภอทั้งหมด (${dataset.amphoes.length} อำเภอ)`,
       url: `${GISTDA_BASE_URL}/getPm25byAmphoe?pv_idn=${ENV.province.code}`,
     },
     {
       id: 'ep-tb',
-      label: `PM2.5 ระดับตำบลใน อ.${selectedAmphoeObj?.ap_tn ?? ''} (ap_idn=${effectiveAmphoeId})`,
+      label: `GISTDA ตำบล อ.${selectedAmphoeObj?.ap_tn ?? ''} (ap_idn=${effectiveAmphoeId})`,
       url: `${GISTDA_BASE_URL}/getPm25byTambon?ap_idn=${effectiveAmphoeId}`,
     },
     {
+      id: 'ep-cmuccdc',
+      label: 'CMUCCDC DustBoy Station Registry (ทั่วประเทศ → กรอง GIS)',
+      url: `${ENV.cmuccdc.apiBaseUrl}/stations`,
+    },
+    {
+      id: 'ep-openmeteo',
+      label: 'Open-Meteo Copernicus CAMS (เทียบโมเดล + 48h Trend)',
+      url: openMeteo?.apiUrl ?? `${ENV.openMeteo.apiBaseUrl}/air-quality`,
+    },
+    {
       id: 'ep-geo-amp',
-      label: `GeoJSON ขอบเขตอำเภอ จ.${ENV.province.nameTh} (${dataset.amphoes.length} อำเภอ)`,
+      label: `GeoJSON ขอบเขตอำเภอ (${dataset.amphoes.length} อำเภอ)`,
       url: `${window.location.origin}${ENV.geojson.districtsUrl}`,
     },
     {
       id: 'ep-geo-tb',
-      label: `GeoJSON ขอบเขตตำบล จ.${ENV.province.nameTh} (${dataset.tambons.length} ตำบล)`,
+      label: `GeoJSON ขอบเขตตำบล (${dataset.tambons.length} ตำบล)`,
       url: `${window.location.origin}${ENV.geojson.subdistrictsUrl}`,
     },
   ]
@@ -225,59 +278,146 @@ export function JsonInspectorPage({
 
   return (
     <main className="page-container">
-      {/* Header & Level Selector */}
       <section className="json-header-card">
         <div className="json-header-top">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
               <Code2 size={20} color="#0284c7" />
               <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
-                ตรวจสอบโครงสร้าง JSON และ API Endpoint (GISTDA)
+                ตรวจสอบโครงสร้าง JSON, Data Health และ API Endpoints
               </h2>
             </div>
             <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              แสดง URL จริงที่ระบบเรียกไปยัง GISTDA REST API ตามพื้นที่ที่เลือก (จังหวัด / อำเภอ / ตำบล) พร้อมคัดลอกไปใช้งานต่อได้ทันที
+              ตรวจสอบ API URL จริงของแต่ละแหล่งข้อมูล (GISTDA, CMUCCDC DustBoy, Open-Meteo CAMS) พร้อมผลตรวจความถูกต้องของข้อมูล
             </p>
           </div>
 
-          <div className="level-tabs" role="tablist" aria-label="เลือกระดับ API">
-            <button
-              type="button"
-              className={`level-tab ${inspectLevel === 'province' ? 'active' : ''}`}
-              onClick={() => setInspectLevel('province')}
-            >
-              ระดับจังหวัด
-            </button>
-            <button
-              type="button"
-              className={`level-tab ${inspectLevel === 'amphoe' ? 'active' : ''}`}
-              onClick={() => setInspectLevel('amphoe')}
-            >
-              ระดับอำเภอ
-            </button>
-            <button
-              type="button"
-              className={`level-tab ${inspectLevel === 'tambon' ? 'active' : ''}`}
-              onClick={() => setInspectLevel('tambon')}
-            >
-              ระดับตำบล
-            </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="level-tabs" role="tablist" aria-label="เลือกแหล่งข้อมูล API">
+              <button
+                type="button"
+                className={`level-tab ${inspectSource === 'gistda' ? 'active' : ''}`}
+                onClick={() => setInspectSource('gistda')}
+              >
+                GISTDA API
+              </button>
+              <button
+                type="button"
+                className={`level-tab ${inspectSource === 'cmuccdc' ? 'active' : ''}`}
+                onClick={() => setInspectSource('cmuccdc')}
+              >
+                DustBoy ({groundSensors.length - 1})
+              </button>
+              <button
+                type="button"
+                className={`level-tab ${inspectSource === 'open-meteo' ? 'active' : ''}`}
+                onClick={() => setInspectSource('open-meteo')}
+              >
+                Open-Meteo CAMS
+              </button>
+            </div>
+
+            {inspectSource === 'gistda' && (
+              <div className="level-tabs" role="tablist" aria-label="เลือกระดับ GISTDA">
+                <button
+                  type="button"
+                  className={`level-tab ${inspectLevel === 'province' ? 'active' : ''}`}
+                  onClick={() => setInspectLevel('province')}
+                >
+                  จังหวัด
+                </button>
+                <button
+                  type="button"
+                  className={`level-tab ${inspectLevel === 'amphoe' ? 'active' : ''}`}
+                  onClick={() => setInspectLevel('amphoe')}
+                >
+                  อำเภอ
+                </button>
+                <button
+                  type="button"
+                  className={`level-tab ${inspectLevel === 'tambon' ? 'active' : ''}`}
+                  onClick={() => setInspectLevel('tambon')}
+                >
+                  ตำบล
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Active API URL Banner */}
+        {/* Clean inline area filter for JSON inspection */}
+        <div className="json-area-selectors">
+          <select
+            className="filter-select"
+            style={{ width: 'auto', minWidth: '210px', height: '35px', fontSize: '0.82rem' }}
+            aria-label="เลือกอำเภอสำหรับดู JSON"
+            value={selection.amphoeId ?? ''}
+            onChange={(e) =>
+              onChangeSelection({
+                ...selection,
+                amphoeId: e.target.value ? Number(e.target.value) : null,
+                tambonId: null,
+              })
+            }
+          >
+            <option value="">ทุกอำเภอในศรีสะเกษ (22 อำเภอ)</option>
+            {[...dataset.amphoes]
+              .sort((a, b) => a.ap_tn.localeCompare(b.ap_tn, 'th'))
+              .map((a) => (
+                <option key={a.ap_idn} value={a.ap_idn}>
+                  อ.{a.ap_tn} ({a.ap_idn})
+                </option>
+              ))}
+          </select>
+
+          <select
+            className="filter-select"
+            style={{ width: 'auto', minWidth: '210px', height: '35px', fontSize: '0.82rem' }}
+            aria-label="เลือกตำบลสำหรับดู JSON"
+            value={selection.tambonId ?? ''}
+            onChange={(e) => {
+              const tbId = e.target.value ? Number(e.target.value) : null
+              const tbObj = tbId
+                ? dataset.tambons.find((t) => t.tb_idn === tbId)
+                : undefined
+              onChangeSelection({
+                ...selection,
+                amphoeId: tbObj ? tbObj.ap_idn : selection.amphoeId,
+                tambonId: tbId,
+              })
+            }}
+          >
+            <option value="">
+              {selection.amphoeId
+                ? `ทุกตำบลใน อ.${selectedAmphoeObj?.ap_tn ?? ''}`
+                : 'ทุกตำบล (เลือกเฉพาะตำบลได้)'}
+            </option>
+            {(selection.amphoeId
+              ? dataset.tambons.filter((t) => t.ap_idn === selection.amphoeId)
+              : dataset.tambons
+            )
+              .slice()
+              .sort((a, b) => a.tb_tn.localeCompare(b.tb_tn, 'th'))
+              .map((t) => (
+                <option key={t.tb_idn} value={t.tb_idn}>
+                  ต.{t.tb_tn} ({t.tb_idn})
+                </option>
+              ))}
+          </select>
+        </div>
+
         <div className="api-url-box">
           <div className="api-url-main">
             <span className="http-method-badge">GET</span>
             <code className="api-url-code" data-testid="active-api-url">
-              {fullApiUrl}
+              {activeApiUrl}
             </code>
           </div>
           <div className="api-url-actions">
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => void handleCopy('main-url', fullApiUrl)}
+              onClick={() => void handleCopy('main-url', activeApiUrl)}
             >
               {copiedKey === 'main-url' ? <Check size={14} /> : <Copy size={14} />}
               {copiedKey === 'main-url' ? 'คัดลอก URL แล้ว' : 'คัดลอก URL'}
@@ -286,14 +426,14 @@ export function JsonInspectorPage({
               type="button"
               className="btn"
               onClick={() =>
-                void handleCopy('curl', `curl -s "${fullApiUrl}"`)
+                void handleCopy('curl', `curl -s "${activeApiUrl}"`)
               }
             >
               {copiedKey === 'curl' ? <Check size={14} /> : <Copy size={14} />}
               {copiedKey === 'curl' ? 'คัดลอก curl แล้ว' : 'คัดลอก curl'}
             </button>
             <a
-              href={fullApiUrl}
+              href={activeApiUrl}
               target="_blank"
               rel="noreferrer"
               className="btn"
@@ -305,32 +445,33 @@ export function JsonInspectorPage({
           </div>
         </div>
 
-        {/* Status & Mode Controls */}
         <div className="json-toolbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <div className="level-tabs">
-              <button
-                type="button"
-                className={`level-tab ${scopeMode === 'filtered' ? 'active' : ''}`}
-                onClick={() => setScopeMode('filtered')}
-              >
-                เฉพาะพื้นที่ที่เลือก
-              </button>
-              <button
-                type="button"
-                className={`level-tab ${scopeMode === 'raw' ? 'active' : ''}`}
-                onClick={() => setScopeMode('raw')}
-              >
-                Raw Response จาก API
-              </button>
-            </div>
+            {inspectSource === 'gistda' && (
+              <div className="level-tabs">
+                <button
+                  type="button"
+                  className={`level-tab ${scopeMode === 'filtered' ? 'active' : ''}`}
+                  onClick={() => setScopeMode('filtered')}
+                >
+                  เฉพาะพื้นที่ที่เลือก
+                </button>
+                <button
+                  type="button"
+                  className={`level-tab ${scopeMode === 'raw' ? 'active' : ''}`}
+                  onClick={() => setScopeMode('raw')}
+                >
+                  Raw Response จาก API
+                </button>
+              </div>
+            )}
 
-            {rawResult && (
+            {inspectSource === 'gistda' && rawResult && (
               <span className="status-pill live">
                 HTTP 200 • {rawResult.durationMs} ms
               </span>
             )}
-            {rawError && (
+            {inspectSource === 'gistda' && rawError && (
               <span className="status-pill fallback">{rawError}</span>
             )}
           </div>
@@ -339,15 +480,17 @@ export function JsonInspectorPage({
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               ขนาด {jsonSizeKb} KB
             </span>
-            <button
-              type="button"
-              className="btn"
-              disabled={loadingRaw}
-              onClick={() => void loadRawEndpoint(endpointPath)}
-            >
-              <RefreshCw size={14} className={loadingRaw ? 'spin' : ''} />
-              ทดสอบยิง API สด
-            </button>
+            {inspectSource === 'gistda' && (
+              <button
+                type="button"
+                className="btn"
+                disabled={loadingRaw}
+                onClick={() => void loadRawEndpoint(gistdaEndpointPath)}
+              >
+                <RefreshCw size={14} className={loadingRaw ? 'spin' : ''} />
+                ทดสอบยิง API สด
+              </button>
+            )}
             <button
               type="button"
               className="btn"
@@ -360,19 +503,16 @@ export function JsonInspectorPage({
         </div>
       </section>
 
-      {/* Main Split: JSON Viewer + Endpoint Directory & Schema */}
       <div className="json-layout-grid">
         <section className="json-viewer-card" aria-label="ผลลัพธ์โครงสร้าง JSON">
           <div className="json-viewer-header">
             <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>
-              {scopeMode === 'raw'
-                ? `Raw JSON Response (${endpointPath})`
-                : 'Filtered JSON ตามพื้นที่จังหวัดศรีสะเกษที่เลือก'}
+              {inspectSource === 'gistda' && scopeMode === 'raw'
+                ? `Raw JSON Response (${gistdaEndpointPath})`
+                : `Validated & Filtered JSON (${inspectSource.toUpperCase()})`}
             </span>
             <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-              {inspectLevel === 'tambon' && selection.amphoeId === null
-                ? `แสดงตัวอย่าง อ.${selectedAmphoeObj?.ap_tn ?? ''} (เลือกอำเภอจากตัวกรองด้านบนเพื่อเปลี่ยน)`
-                : 'application/json; charset=utf-8'}
+              application/json; charset=utf-8
             </span>
           </div>
           <pre className="json-pre">
@@ -381,12 +521,41 @@ export function JsonInspectorPage({
         </section>
 
         <aside className="json-side-column">
-          {/* Quick Copy All Endpoints */}
+          {/* Data Health Card */}
+          <div className="json-side-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.55rem' }}>
+              <ShieldCheck size={16} color="#059669" />
+              <h3 style={{ margin: 0, fontSize: '0.95rem' }}>
+                รายงานตรวจสอบคุณภาพข้อมูล (Data Health)
+              </h3>
+            </div>
+            <div className="schema-list">
+              <div className="schema-row">
+                <code className="schema-key">อำเภอที่ผ่านเกณฑ์</code>
+                <span className="schema-desc">{dataset.health.validAmphoes} / 22 อำเภอ</span>
+              </div>
+              <div className="schema-row">
+                <code className="schema-key">ตำบลที่ผ่านเกณฑ์</code>
+                <span className="schema-desc">{dataset.health.validTambons} / 206 ตำบล</span>
+              </div>
+              <div className="schema-row">
+                <code className="schema-key">ค่าผิดปกติที่ตัดออก</code>
+                <span className="schema-desc">{dataset.health.invalidRecordsSkipped} รายการ</span>
+              </div>
+              <div className="schema-row">
+                <code className="schema-key">ความสดของข้อมูล</code>
+                <span className="schema-desc">
+                  อายุ {dataset.health.dataAgeMinutes} นาที ({dataset.health.isStale ? 'Stale > 2 ชม.' : 'ปกติ'})
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div className="json-side-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.65rem' }}>
               <Server size={16} color="#0284c7" />
               <h3 style={{ margin: 0, fontSize: '0.95rem' }}>
-                รายการ API URLs ที่ใช้ในระบบ
+                รายการ API URLs ทั้งหมดที่ใช้
               </h3>
             </div>
             <div className="endpoint-list">
@@ -410,7 +579,6 @@ export function JsonInspectorPage({
             </div>
           </div>
 
-          {/* Field Schema Reference */}
           <div className="json-side-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.65rem' }}>
               <Database size={16} color="#0d9488" />

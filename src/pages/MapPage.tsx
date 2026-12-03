@@ -1,21 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { ChevronRight, Layers, Maximize2, X, ZoomIn } from 'lucide-react'
+import {
+  ChevronRight,
+  Layers,
+  Maximize2,
+  Radio,
+  Satellite,
+  X,
+  ZoomIn,
+} from 'lucide-react'
+import { TrendSparkline } from '../components/TrendSparkline'
 import { ENV } from '../config/env'
 import type {
   GeoFeatureProperties,
+  GroundSensorSite,
+  HotspotEvent,
   LocationSelection,
-  SimulationConfig,
+  OpenMeteoComparison,
   SisaketDataset,
   SisaketGeoData,
+  WindVector,
 } from '../types/pm25'
-import { AQI_LEVELS, applySimulation, getAqiLevel } from '../utils/aqi'
+import { AQI_LEVELS, getAqiLevel } from '../utils/aqi'
 
 interface MapPageProps {
   dataset: SisaketDataset
   geoData: SisaketGeoData
+  groundSensors: GroundSensorSite[]
+  windVectors?: WindVector[]
+  hotspots?: HotspotEvent[]
+  hotspotConfigured?: boolean
+  openMeteo: OpenMeteoComparison | null
+  openMeteoLoading: boolean
   selection: LocationSelection
-  simulation: SimulationConfig
   onChangeSelection: (next: LocationSelection) => void
 }
 
@@ -27,8 +44,13 @@ const AMPHOE_TAMBON_ZOOM_THRESHOLD = ENV.map.tambonZoomThreshold
 export function MapPage({
   dataset,
   geoData,
+  groundSensors,
+  windVectors = [],
+  hotspots = [],
+  hotspotConfigured = false,
+  openMeteo,
+  openMeteoLoading,
   selection,
-  simulation,
   onChangeSelection,
 }: MapPageProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -37,12 +59,19 @@ export function MapPage({
   const amphoeFillLayerRef = useRef<L.GeoJSON | null>(null)
   const tambonFillLayerRef = useRef<L.GeoJSON | null>(null)
   const amphoeOutlineLayerRef = useRef<L.GeoJSON | null>(null)
+  const sensorMarkersLayerRef = useRef<L.LayerGroup | null>(null)
+  const windLayerRef = useRef<L.LayerGroup | null>(null)
+  const hotspotLayerRef = useRef<L.LayerGroup | null>(null)
 
   const [currentZoom, setCurrentZoom] = useState<number>(ENV.map.defaultZoom)
   const [boundaryMode, setBoundaryMode] = useState<BoundaryMode>('auto')
-  const [showInspector, setShowInspector] = useState<boolean>(true)
+  const [showSensors, setShowSensors] = useState<boolean>(true)
+  const [showWind, setShowWind] = useState<boolean>(true)
+  const [showHotspots, setShowHotspots] = useState<boolean>(true)
+  const [showInspector, setShowInspector] = useState<boolean>(
+    () => selection.amphoeId !== null || selection.tambonId !== null
+  )
 
-  // Always keep latest callbacks/state accessible inside Leaflet listeners
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   const onChangeSelectionRef = useRef(onChangeSelection)
@@ -55,7 +84,6 @@ export function MapPage({
         : 'amphoe'
       : boundaryMode
 
-  // Lookup maps for fast O(1) PM2.5 matching by DOPA code
   const amphoeMap = useMemo(() => {
     const m = new Map<string, (typeof dataset.amphoes)[number]>()
     for (const a of dataset.amphoes) {
@@ -88,12 +116,14 @@ export function MapPage({
 
     L.control.zoom({ position: 'bottomright' }).addTo(map)
 
+    const sensorsPane = map.createPane('sensorsPane')
+    sensorsPane.style.zIndex = '450'
+
     L.tileLayer(ENV.map.tileUrl, {
       attribution: ENV.map.attribution,
       maxZoom: 18,
     }).addTo(map)
 
-    // Province boundary frame (always visible)
     const provLayer = L.geoJSON(geoData.province, {
       style: {
         color: '#0f172a',
@@ -108,7 +138,7 @@ export function MapPage({
 
     const provBounds = provLayer.getBounds()
     if (provBounds.isValid()) {
-      map.fitBounds(provBounds, { padding: [28, 28] })
+      map.fitBounds(provBounds, { padding: [28, 28], animate: false })
       map.setMaxBounds(provBounds.pad(0.45))
     }
 
@@ -132,22 +162,23 @@ export function MapPage({
     return () => {
       disposed = true
       resizeObserver.disconnect()
-      map.stop()
       map.remove()
       mapRef.current = null
       provinceLayerRef.current = null
       amphoeFillLayerRef.current = null
       tambonFillLayerRef.current = null
       amphoeOutlineLayerRef.current = null
+      sensorMarkersLayerRef.current = null
+      windLayerRef.current = null
+      hotspotLayerRef.current = null
     }
   }, [geoData.province])
 
-  // Render & update GeoJSON overlay layers whenever zoom-tier, data, selection, or simulation changes
+  // Render & update GeoJSON overlay layers + Ground Sensor pins
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
 
-    // Remove existing interactive layers
     if (amphoeFillLayerRef.current) {
       map.removeLayer(amphoeFillLayerRef.current)
       amphoeFillLayerRef.current = null
@@ -160,14 +191,26 @@ export function MapPage({
       map.removeLayer(amphoeOutlineLayerRef.current)
       amphoeOutlineLayerRef.current = null
     }
+    if (sensorMarkersLayerRef.current) {
+      map.removeLayer(sensorMarkersLayerRef.current)
+      sensorMarkersLayerRef.current = null
+    }
+    if (windLayerRef.current) {
+      map.removeLayer(windLayerRef.current)
+      windLayerRef.current = null
+    }
+    if (hotspotLayerRef.current) {
+      map.removeLayer(hotspotLayerRef.current)
+      hotspotLayerRef.current = null
+    }
 
     if (effectiveLayer === 'amphoe') {
       const layer = L.geoJSON(geoData.districts, {
         style: (feature) => {
           const code = String(feature?.properties?.code ?? '')
           const rec = amphoeMap.get(code)
-          const simVal = rec ? applySimulation(rec.pm25, simulation) : 0
-          const aqi = getAqiLevel(simVal)
+          const pmVal = rec?.pm25 ?? 0
+          const aqi = getAqiLevel(pmVal)
           const isSelected =
             selection.amphoeId !== null && String(selection.amphoeId) === code
           const isDimmed =
@@ -175,7 +218,7 @@ export function MapPage({
 
           return {
             fillColor: aqi.fillColor,
-            fillOpacity: isSelected ? 0.78 : isDimmed ? 0.28 : 0.62,
+            fillOpacity: isSelected ? 0.78 : isDimmed ? 0.28 : 0.6,
             color: isSelected ? '#0f172a' : '#1e293b',
             weight: isSelected ? 3.2 : 1.5,
             opacity: isDimmed ? 0.45 : 0.9,
@@ -185,20 +228,25 @@ export function MapPage({
           const props = feature.properties as GeoFeatureProperties
           const code = String(props.code)
           const rec = amphoeMap.get(code)
-          const simPm = rec ? applySimulation(rec.pm25, simulation) : 0
-          const sim24 = rec ? applySimulation(rec.pm25Avg24hr, simulation) : 0
-          const aqi = getAqiLevel(simPm)
+          const pmVal = rec?.pm25 ?? 0
+          const avg24 = rec?.pm25Avg24hr ?? 0
+          const aqi = getAqiLevel(pmVal)
+          const sensorCount = groundSensors.filter(
+            (s) => s.amphoeCode === Number(code)
+          ).length
 
           fLayer.bindTooltip(
-            `<div style="min-width:165px">
+            `<div style="min-width:180px">
               <div style="font-weight:700;font-size:13px;">อ.${props.name_th}</div>
               <div style="font-size:11px;color:#64748b;margin-bottom:4px;">${props.name_en} (${code})</div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <span style="font-size:16px;font-weight:800;color:${aqi.color};">${simPm.toFixed(1)} µg/m³</span>
+                <span style="font-size:16px;font-weight:800;color:${aqi.color};">${pmVal.toFixed(1)} µg/m³</span>
                 <span style="font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:${aqi.badgeBg};color:${aqi.badgeText};">${aqi.labelTh}</span>
               </div>
-              <div style="font-size:11px;color:#475569;margin-top:2px;">เฉลี่ย 24 ชม.: ${sim24.toFixed(1)} µg/m³</div>
-              <div style="font-size:10px;color:#0284c7;margin-top:3px;">คลิกเพื่อเจาะดูระดับตำบล</div>
+              <div style="font-size:11px;color:#475569;margin-top:2px;">เฉลี่ย 24 ชม. (GISTDA): ${avg24.toFixed(1)} µg/m³</div>
+              <div style="font-size:11px;color:${sensorCount > 0 ? '#0f766e' : '#b45309'};margin-top:3px;font-weight:600;">
+                ${sensorCount > 0 ? `จุดวัดภาคพื้นดิน: ${sensorCount} จุด` : 'ไม่มีจุดวัดภาคพื้นดิน (ดาวเทียม 100%)'}
+              </div>
             </div>`,
             { sticky: true, className: 'pm-hover-tooltip' }
           )
@@ -207,7 +255,6 @@ export function MapPage({
             mouseover: (e) => {
               const target = e.target as L.Path
               target.setStyle({ weight: 3, color: '#0f172a', fillOpacity: 0.8 })
-              target.bringToFront()
             },
             mouseout: () => {
               layer.resetStyle(fLayer)
@@ -226,15 +273,14 @@ export function MapPage({
 
       amphoeFillLayerRef.current = layer
     } else {
-      // Tambon Choropleth Layer (206 subdistricts)
       const tambonLayer = L.geoJSON(geoData.subdistricts, {
         style: (feature) => {
           const props = feature?.properties as GeoFeatureProperties | undefined
           const code = String(props?.code ?? '')
           const distCode = String(props?.district_code ?? '')
           const rec = tambonMap.get(code)
-          const simVal = rec ? applySimulation(rec.pm25, simulation) : 0
-          const aqi = getAqiLevel(simVal)
+          const pmVal = rec?.pm25 ?? 0
+          const aqi = getAqiLevel(pmVal)
 
           const isSelectedTambon =
             selection.tambonId !== null && String(selection.tambonId) === code
@@ -247,7 +293,7 @@ export function MapPage({
             fillOpacity: isSelectedTambon
               ? 0.85
               : inSelectedAmphoe
-                ? 0.65
+                ? 0.62
                 : 0.22,
             color: isSelectedTambon ? '#0f172a' : '#475569',
             weight: isSelectedTambon ? 3 : 0.85,
@@ -259,19 +305,20 @@ export function MapPage({
           const code = String(props.code)
           const distCode = Number(props.district_code)
           const rec = tambonMap.get(code)
-          const simPm = rec ? applySimulation(rec.pm25, simulation) : 0
-          const sim24 = rec ? applySimulation(rec.pm25Avg24hr, simulation) : 0
-          const aqi = getAqiLevel(simPm)
+          const pmVal = rec?.pm25 ?? 0
+          const avg24 = rec?.pm25Avg24hr ?? 0
+          const aqi = getAqiLevel(pmVal)
 
           fLayer.bindTooltip(
-            `<div style="min-width:175px">
+            `<div style="min-width:180px">
               <div style="font-weight:700;font-size:13px;">ต.${props.name_th}</div>
               <div style="font-size:11px;color:#64748b;margin-bottom:4px;">อ.${rec?.ap_tn ?? ''} • รหัส ${code}</div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <span style="font-size:16px;font-weight:800;color:${aqi.color};">${simPm.toFixed(1)} µg/m³</span>
+                <span style="font-size:16px;font-weight:800;color:${aqi.color};">${pmVal.toFixed(1)} µg/m³</span>
                 <span style="font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:${aqi.badgeBg};color:${aqi.badgeText};">${aqi.labelTh}</span>
               </div>
-              <div style="font-size:11px;color:#475569;margin-top:2px;">เฉลี่ย 24 ชม.: ${sim24.toFixed(1)} µg/m³</div>
+              <div style="font-size:11px;color:#475569;margin-top:2px;">เฉลี่ย 24 ชม. (GISTDA): ${avg24.toFixed(1)} µg/m³</div>
+              <div style="font-size:10px;color:#64748b;margin-top:2px;">ที่มา: โมเดลดาวเทียม GISTDA</div>
             </div>`,
             { sticky: true, className: 'pm-hover-tooltip' }
           )
@@ -280,7 +327,6 @@ export function MapPage({
             mouseover: (e) => {
               const target = e.target as L.Path
               target.setStyle({ weight: 2.5, color: '#0f172a', fillOpacity: 0.85 })
-              target.bringToFront()
             },
             mouseout: () => {
               tambonLayer.resetStyle(fLayer)
@@ -299,7 +345,6 @@ export function MapPage({
 
       tambonFillLayerRef.current = tambonLayer
 
-      // Overlay District boundaries on top of Subdistricts so Amphoe separation stays clear!
       const distOutlineLayer = L.geoJSON(geoData.districts, {
         style: (feature) => {
           const code = String(feature?.properties?.code ?? '')
@@ -318,20 +363,146 @@ export function MapPage({
       amphoeOutlineLayerRef.current = distOutlineLayer
     }
 
-    // Keep outer province border on top
     provinceLayerRef.current?.bringToFront()
+
+    // Physical Ground Sensor Pins Layer (Air4Thai + CMUCCDC DustBoy)
+    if (showSensors && groundSensors.length > 0) {
+      const markerGroup = L.layerGroup()
+      for (const site of groundSensors) {
+        const isAir4Thai = site.network === 'Air4Thai'
+        const tbRec = site.tambonCode
+          ? tambonMap.get(String(site.tambonCode))
+          : undefined
+        const apRec = site.amphoeCode
+          ? amphoeMap.get(String(site.amphoeCode))
+          : undefined
+        const modeledVal = tbRec?.pm25 ?? apRec?.pm25
+
+        const marker = L.circleMarker([site.lat, site.lng], {
+          pane: 'sensorsPane',
+          radius: isAir4Thai ? 8 : 5.5,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: isAir4Thai ? '#7c3aed' : site.active ? '#0f766e' : '#94a3b8',
+          fillOpacity: 0.95,
+        })
+
+        marker.bindTooltip(
+          `<div style="min-width:205px">
+            <div style="font-size:11px;font-weight:800;color:${isAir4Thai ? '#6d28d9' : '#0f766e'};margin-bottom:2px;">
+              ${isAir4Thai ? 'สถานีมาตรฐาน Air4Thai (คพ.)' : `จุดติดตั้ง DustBoy (${site.id.replace('dustboy-', '#')})`}
+            </div>
+            <div style="font-weight:700;font-size:12.5px;">${site.nameTh}</div>
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">
+              ${site.tambonNameTh ? `ต.${site.tambonNameTh} ` : ''}${site.amphoeNameTh ? `อ.${site.amphoeNameTh}` : ''}
+            </div>
+            <div style="font-size:11px;color:#475569;margin-top:3px;">
+              พิกัด: ${site.lat.toFixed(4)}, ${site.lng.toFixed(4)}
+            </div>
+            ${
+              modeledVal !== undefined
+                ? `<div style="font-size:11px;color:#0284c7;font-weight:600;margin-top:3px;">
+                     ค่าโมเดล GISTDA ในพื้นที่: ${modeledVal.toFixed(1)} µg/m³
+                   </div>`
+                : ''
+            }
+          </div>`,
+          { direction: 'top', className: 'pm-hover-tooltip' }
+        )
+
+        marker.on('click', () => {
+          setShowInspector(true)
+          if (site.amphoeCode) {
+            onChangeSelectionRef.current({
+              ...selectionRef.current,
+              amphoeId: site.amphoeCode,
+              tambonId: site.tambonCode ?? null,
+            })
+          }
+        })
+
+        marker.addTo(markerGroup)
+      }
+      markerGroup.addTo(map)
+      sensorMarkersLayerRef.current = markerGroup
+    }
+
+    // Wind Direction & Speed Overlay Layer (22 districts)
+    if (showWind && windVectors.length > 0) {
+      const windGroup = L.layerGroup()
+      for (const w of windVectors) {
+        // Meteorological wind_direction is origin bearing; +180 shows travel direction
+        const flowDeg = (w.wind_direction_10m + 180) % 360
+        const icon = L.divIcon({
+          className: 'wind-arrow-divicon',
+          html: `<div style="display:flex;flex-direction:column;align-items:center;pointer-events:auto;">
+            <svg width="20" height="20" viewBox="0 0 24 24" style="transform:rotate(${flowDeg}deg);filter:drop-shadow(0 1px 2px rgba(255,255,255,0.9));">
+              <path d="M12 2L17 19L12 15L7 19L12 2Z" fill="#0f172a" stroke="#ffffff" stroke-width="1.2"/>
+            </svg>
+            <span style="font-size:9px;font-weight:700;background:rgba(255,255,255,0.85);padding:0 3px;border-radius:4px;color:#0f172a;line-height:1.2;">${w.wind_speed_10m.toFixed(0)}</span>
+          </div>`,
+          iconSize: [26, 30],
+          iconAnchor: [13, 15],
+        })
+        const wm = L.marker([w.lat, w.lng], { icon, pane: 'sensorsPane' })
+        wm.bindTooltip(
+          `<div style="min-width:165px">
+            <div style="font-weight:700;font-size:12.5px;">ลม อ.${w.amphoe_name_th}</div>
+            <div style="font-size:11px;color:#334155;">ความเร็ว: <strong>${w.wind_speed_10m.toFixed(1)} km/h</strong></div>
+            <div style="font-size:11px;color:#334155;">พัดมาจากทิศ ${w.wind_direction_10m}° → เคลื่อนไป ${flowDeg}°</div>
+            ${w.temperature_2m !== null ? `<div style="font-size:11px;color:#64748b;">อุณหภูมิ: ${w.temperature_2m}°C</div>` : ''}
+          </div>`,
+          { direction: 'top', className: 'pm-hover-tooltip' }
+        )
+        wm.addTo(windGroup)
+      }
+      windGroup.addTo(map)
+      windLayerRef.current = windGroup
+    }
+
+    // NASA FIRMS Hotspots Layer
+    if (showHotspots && hotspots.length > 0) {
+      const hsGroup = L.layerGroup()
+      for (const h of hotspots) {
+        const hm = L.circleMarker([h.lat, h.lng], {
+          pane: 'sensorsPane',
+          radius: 7,
+          color: '#fef2f2',
+          weight: 2,
+          fillColor: '#dc2626',
+          fillOpacity: 0.9,
+        })
+        hm.bindTooltip(
+          `<div style="min-width:185px">
+            <div style="font-weight:800;font-size:11px;color:#dc2626;">จุดความร้อน (Hotspot)</div>
+            <div style="font-weight:700;font-size:12.5px;">${h.tambon_name_th ? `ต.${h.tambon_name_th} ` : ''}${h.amphoe_name_th}</div>
+            <div style="font-size:11px;color:#475569;">วันที่: ${h.acq_date} ${h.acq_time} UTC</div>
+            <div style="font-size:11px;color:#475569;">FRP: ${h.frp ?? '-'} MW • ความเชื่อมั่น: ${h.confidence || '-'}</div>
+          </div>`,
+          { direction: 'top', className: 'pm-hover-tooltip' }
+        )
+        hm.addTo(hsGroup)
+      }
+      hsGroup.addTo(map)
+      hotspotLayerRef.current = hsGroup
+    }
   }, [
     effectiveLayer,
     geoData.districts,
     geoData.subdistricts,
     amphoeMap,
     tambonMap,
-    simulation,
+    groundSensors,
+    windVectors,
+    hotspots,
+    showSensors,
+    showWind,
+    showHotspots,
     selection.amphoeId,
     selection.tambonId,
   ])
 
-  // Fly/Zoom map when selection changes via dropdown or clicking a card/district
+  // Fly/Zoom map when selection changes
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
@@ -343,7 +514,11 @@ export function MapPage({
       if (targetFeature) {
         const bounds = L.geoJSON(targetFeature).getBounds()
         if (bounds.isValid()) {
-          map.flyToBounds(bounds, { padding: [70, 70], maxZoom: 12.5, duration: 0.6 })
+          map.flyToBounds(bounds, {
+            padding: [70, 70],
+            maxZoom: 12.5,
+            duration: 0.6,
+          })
         }
       }
       return
@@ -356,10 +531,13 @@ export function MapPage({
       if (targetFeature) {
         const bounds = L.geoJSON(targetFeature).getBounds()
         if (bounds.isValid()) {
-          map.flyToBounds(bounds, { padding: [55, 55], maxZoom: 11.5, duration: 0.6 })
+          map.flyToBounds(bounds, {
+            padding: [55, 55],
+            maxZoom: 11.5,
+            duration: 0.6,
+          })
         }
       }
-      return
     }
   }, [
     selection.amphoeId,
@@ -373,7 +551,7 @@ export function MapPage({
     const prov = provinceLayerRef.current
     onChangeSelection({ ...selection, amphoeId: null, tambonId: null })
     if (map && prov) {
-      map.flyToBounds(prov.getBounds(), { padding: [24, 24], duration: 0.6 })
+      map.flyToBounds(prov.getBounds(), { padding: [28, 28], duration: 0.6 })
     }
   }
 
@@ -385,7 +563,6 @@ export function MapPage({
     }
   }
 
-  // Inspector data
   const selectedAmphoe = selection.amphoeId
     ? dataset.amphoes.find((a) => a.ap_idn === selection.amphoeId)
     : undefined
@@ -398,44 +575,52 @@ export function MapPage({
         levelLabel: 'ระดับตำบล',
         title: `ต.${selectedTambon.tb_tn}`,
         subtitle: `อ.${selectedTambon.ap_tn} • จ.ศรีสะเกษ (${selectedTambon.tb_idn})`,
-        pm25: applySimulation(selectedTambon.pm25, simulation),
-        avg24: applySimulation(selectedTambon.pm25Avg24hr, simulation),
+        pm25: selectedTambon.pm25,
+        avg24: selectedTambon.pm25Avg24hr,
       }
     : selectedAmphoe
       ? {
           levelLabel: 'ระดับอำเภอ',
           title: `อ.${selectedAmphoe.ap_tn}`,
           subtitle: `จ.ศรีสะเกษ (${selectedAmphoe.ap_idn})`,
-          pm25: applySimulation(selectedAmphoe.pm25, simulation),
-          avg24: applySimulation(selectedAmphoe.pm25Avg24hr, simulation),
+          pm25: selectedAmphoe.pm25,
+          avg24: selectedAmphoe.pm25Avg24hr,
         }
       : {
           levelLabel: 'ระดับจังหวัด',
           title: `จ.${dataset.province.pv_tn}`,
           subtitle: '22 อำเภอ • 206 ตำบล',
-          pm25: applySimulation(dataset.province.pm25, simulation),
-          avg24: applySimulation(dataset.province.pm25Avg24hr, simulation),
+          pm25: dataset.province.pm25,
+          avg24: dataset.province.pm25Avg24hr,
         }
 
   const activeAqi = getAqiLevel(activeMetric.pm25)
+
+  const sensorsInSelection = useMemo(() => {
+    if (selection.tambonId !== null) {
+      return groundSensors.filter((s) => s.tambonCode === selection.tambonId)
+    }
+    if (selection.amphoeId !== null) {
+      return groundSensors.filter((s) => s.amphoeCode === selection.amphoeId)
+    }
+    return groundSensors
+  }, [groundSensors, selection.amphoeId, selection.tambonId])
 
   const districtTambons = useMemo(() => {
     if (!selection.amphoeId) return []
     return dataset.tambons
       .filter((t) => t.ap_idn === selection.amphoeId)
-      .map((t) => ({
-        ...t,
-        simPm25: applySimulation(t.pm25, simulation),
-      }))
-      .sort((a, b) => b.simPm25 - a.simPm25)
-  }, [dataset.tambons, selection.amphoeId, simulation])
+      .sort((a, b) => b.pm25 - a.pm25)
+  }, [dataset.tambons, selection.amphoeId])
+
+  const camsCurrent = openMeteo?.currentPm25 ?? null
 
   return (
     <div className="map-page-wrapper">
       <div className="map-canvas-container">
         <div ref={mapContainerRef} className="map-leaflet-mount" />
 
-        {/* Top-Left Zoom & Layer HUD */}
+        {/* Top-Left Zoom, Layer & Sensor Toggle HUD */}
         <div className="map-hud-top-left">
           <div className="map-hud-card">
             <div className="zoom-indicator-row">
@@ -453,7 +638,7 @@ export function MapPage({
             <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '0.3rem' }}>
               {boundaryMode === 'auto'
                 ? `สลับขอบเขตอัตโนมัติ: Zoom < ${AMPHOE_TAMBON_ZOOM_THRESHOLD} แสดงอำเภอ • Zoom ≥ ${AMPHOE_TAMBON_ZOOM_THRESHOLD} แสดงตำบล`
-                : `กำลังล็อกการแสดงผลระดับ${boundaryMode === 'amphoe' ? 'อำเภอ' : 'ตำบล'}`}
+                : `ล็อกการแสดงผลระดับ${boundaryMode === 'amphoe' ? 'อำเภอ' : 'ตำบล'}`}
             </div>
 
             <div className="mode-pills">
@@ -500,10 +685,120 @@ export function MapPage({
                 ซูมดูระดับตำบล
               </button>
             </div>
+
+            <div style={{ marginTop: '0.5rem' }}>
+              <select
+                className="filter-select"
+                style={{ height: '32px', fontSize: '0.78rem' }}
+                value={selection.amphoeId ?? ''}
+                aria-label="เลือกอำเภอบนแผนที่"
+                onChange={(e) => {
+                  const val = e.target.value ? Number(e.target.value) : null
+                  if (val === null) {
+                    handleZoomToProvince()
+                  } else {
+                    setShowInspector(true)
+                    onChangeSelection({
+                      ...selection,
+                      amphoeId: val,
+                      tambonId: null,
+                    })
+                  }
+                }}
+              >
+                <option value="">เลือกดูรายอำเภอ (ทั้งจังหวัด 22 อำเภอ)</option>
+                {[...dataset.amphoes]
+                  .sort((a, b) => a.ap_tn.localeCompare(b.ap_tn, 'th'))
+                  .map((a) => (
+                    <option key={a.ap_idn} value={a.ap_idn}>
+                      อ.{a.ap_tn} ({a.pm25.toFixed(1)} µg/m³)
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div
+              style={{
+                marginTop: '0.5rem',
+                paddingTop: '0.45rem',
+                borderTop: '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.32rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={showSensors}
+                    onChange={(e) => setShowSensors(e.target.checked)}
+                  />
+                  จุดวัดจริง ({groundSensors.length})
+                </label>
+                <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                  Air4Thai 1 • DustBoy {groundSensors.length - 1}
+                </span>
+              </div>
+
+              {windVectors.length > 0 && (
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={showWind}
+                    onChange={(e) => setShowWind(e.target.checked)}
+                  />
+                  ทิศทางและความเร็วลม ({windVectors.length} อำเภอ)
+                </label>
+              )}
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={showHotspots}
+                    onChange={(e) => setShowHotspots(e.target.checked)}
+                  />
+                  จุดความร้อน ({hotspots.length})
+                </label>
+                {!hotspotConfigured && (
+                  <span style={{ fontSize: '0.66rem', color: '#b45309', fontWeight: 600 }}>
+                    รอ NASA_FIRMS_MAP_KEY
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Bottom-Center Horizontal AQI Legend */}
+        {/* Bottom-Center Horizontal AQI & Sensor Legend */}
         <div className="map-legend">
           <strong className="legend-title">เกณฑ์ PM2.5 (µg/m³)</strong>
           <div className="legend-items">
@@ -517,18 +812,45 @@ export function MapPage({
                 <span style={{ color: '#475569' }}>{lvl.labelTh}</span>
               </div>
             ))}
+            {showSensors && (
+              <>
+                <div className="legend-item">
+                  <span
+                    className="legend-dot"
+                    style={{ background: '#7c3aed' }}
+                  />
+                  <span style={{ fontWeight: 600 }}>Air4Thai</span>
+                </div>
+                <div className="legend-item">
+                  <span
+                    className="legend-dot"
+                    style={{ background: '#0f766e' }}
+                  />
+                  <span style={{ fontWeight: 600 }}>DustBoy</span>
+                </div>
+              </>
+            )}
+            {showHotspots && hotspots.length > 0 && (
+              <div className="legend-item">
+                <span
+                  className="legend-dot"
+                  style={{ background: '#dc2626' }}
+                />
+                <span style={{ fontWeight: 600 }}>Hotspot</span>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right Floating Inspector Panel */}
         {showInspector ? (
-          <aside className="map-inspector-panel" aria-label="รายละเอียดพื้นที่ที่เลือก">
+          <aside className="map-inspector-panel" aria-label="รายละเอียดพื้นที่และจุดวัดจริง">
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: '0.5rem',
+                marginBottom: '0.45rem',
               }}
             >
               <span
@@ -561,7 +883,7 @@ export function MapPage({
                 flexWrap: 'wrap',
                 fontSize: '0.75rem',
                 color: '#64748b',
-                marginBottom: '0.4rem',
+                marginBottom: '0.35rem',
               }}
             >
               <button
@@ -615,27 +937,32 @@ export function MapPage({
               )}
             </div>
 
-            <h3 style={{ margin: '0 0 0.15rem', fontSize: '1.2rem' }}>
+            <h3 style={{ margin: '0 0 0.1rem', fontSize: '1.18rem' }}>
               {activeMetric.title}
             </h3>
-            <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: '0.75rem' }}>
+            <div style={{ fontSize: '0.76rem', color: '#64748b', marginBottom: '0.6rem' }}>
               {activeMetric.subtitle}
             </div>
 
+            {/* GISTDA + CAMS Comparison Box */}
             <div
               style={{
                 background: '#f8fafc',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: '12px',
-                padding: '0.75rem 0.9rem',
-                marginBottom: '0.75rem',
+                padding: '0.7rem 0.85rem',
+                marginBottom: '0.7rem',
               }}
             >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', color: '#0369a1', fontWeight: 700, marginBottom: '0.3rem' }}>
+                <Satellite size={12} />
+                ค่าประมาณการจากโมเดลดาวเทียม GISTDA
+              </div>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
                 <div>
                   <span
                     style={{
-                      fontSize: '2.1rem',
+                      fontSize: '2rem',
                       fontWeight: 800,
                       color: activeAqi.color,
                       lineHeight: 1,
@@ -645,19 +972,100 @@ export function MapPage({
                   </span>
                   <span className="pm-unit">µg/m³</span>
                 </div>
-                <div style={{ textAlign: 'right', fontSize: '0.76rem', color: '#64748b' }}>
+                <div style={{ textAlign: 'right', fontSize: '0.75rem', color: '#64748b' }}>
                   เฉลี่ย 24 ชม.
-                  <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.88rem' }}>
+                  <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.86rem' }}>
                     {activeMetric.avg24.toFixed(1)} µg/m³
                   </div>
                 </div>
               </div>
-              <p style={{ margin: '0.5rem 0 0', fontSize: '0.77rem', color: '#475569' }}>
-                {activeAqi.adviceTh}
-              </p>
+
+              <div
+                style={{
+                  marginTop: '0.5rem',
+                  paddingTop: '0.45rem',
+                  borderTop: '1px solid #e2e8f0',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '0.76rem',
+                }}
+              >
+                <span style={{ color: '#475569' }}>โมเดล Open-Meteo CAMS:</span>
+                <strong style={{ color: '#0f766e' }}>
+                  {openMeteoLoading
+                    ? '...'
+                    : camsCurrent !== null
+                      ? `${camsCurrent.toFixed(1)} µg/m³`
+                      : 'N/A'}
+                </strong>
+              </div>
+
+              {openMeteo && (
+                <div style={{ marginTop: '0.45rem' }}>
+                  <TrendSparkline
+                    hourly={openMeteo.hourly}
+                    gistdaValue={activeMetric.pm25}
+                    height={72}
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Drilldown list of Tambons inside selected Amphoe */}
+            {/* Ground Sensor Presence in Selected Area */}
+            <div style={{ marginBottom: '0.7rem' }}>
+              <div
+                style={{
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  marginBottom: '0.35rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                }}
+              >
+                <Radio size={13} color="#0f766e" />
+                จุดติดตั้งเซนเซอร์จริงในพื้นที่ ({sensorsInSelection.length})
+              </div>
+              {sensorsInSelection.length === 0 ? (
+                <div
+                  style={{
+                    fontSize: '0.75rem',
+                    color: '#92400e',
+                    background: '#fef3c7',
+                    border: '1px solid #fde68a',
+                    borderRadius: '8px',
+                    padding: '0.45rem 0.6rem',
+                  }}
+                >
+                  พื้นที่นี้ยังไม่มีจุดติดตั้งเซนเซอร์ภาคพื้นดิน ค่าที่แสดงจึงมาจากโมเดลดาวเทียม GISTDA 100%
+                </div>
+              ) : (
+                <div className="inspector-tambon-list" style={{ maxHeight: '130px' }}>
+                  {sensorsInSelection.map((site) => (
+                    <div
+                      key={site.id}
+                      style={{
+                        fontSize: '0.74rem',
+                        background: '#f0fdfa',
+                        border: '1px solid #99f6e4',
+                        borderRadius: '8px',
+                        padding: '0.38rem 0.55rem',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                        [{site.network}] {site.nameTh}
+                      </div>
+                      <div style={{ color: '#475569', fontSize: '0.7rem' }}>
+                        {site.tambonNameTh ? `ต.${site.tambonNameTh} ` : ''}
+                        {site.amphoeNameTh ? `อ.${site.amphoeNameTh}` : ''} • ({site.lat.toFixed(3)}, {site.lng.toFixed(3)})
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Drilldown list of Tambons or top Amphoes */}
             {selectedAmphoe ? (
               <div>
                 <div
@@ -670,11 +1078,11 @@ export function MapPage({
                   }}
                 >
                   <span>ตำบลใน อ.{selectedAmphoe.ap_tn} ({districtTambons.length})</span>
-                  <span style={{ color: '#64748b', fontWeight: 500 }}>PM2.5</span>
+                  <span style={{ color: '#64748b', fontWeight: 500 }}>GISTDA</span>
                 </div>
                 <div className="inspector-tambon-list">
                   {districtTambons.map((tb) => {
-                    const tbAqi = getAqiLevel(tb.simPm25)
+                    const tbAqi = getAqiLevel(tb.pm25)
                     const isActive = selection.tambonId === tb.tb_idn
                     return (
                       <button
@@ -696,7 +1104,7 @@ export function MapPage({
                       >
                         <span>ต.{tb.tb_tn}</span>
                         <span style={{ fontWeight: 700, color: tbAqi.color }}>
-                          {tb.simPm25.toFixed(1)} µg/m³
+                          {tb.pm25.toFixed(1)} µg/m³
                         </span>
                       </button>
                     )
@@ -706,18 +1114,14 @@ export function MapPage({
             ) : (
               <div>
                 <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.35rem' }}>
-                  5 อำเภอค่าฝุ่นสูงสุดขณะนี้
+                  5 อำเภอค่าฝุ่นสูงสุด (GISTDA)
                 </div>
                 <div className="inspector-tambon-list">
                   {[...dataset.amphoes]
-                    .map((a) => ({
-                      ...a,
-                      simPm25: applySimulation(a.pm25, simulation),
-                    }))
-                    .sort((a, b) => b.simPm25 - a.simPm25)
+                    .sort((a, b) => b.pm25 - a.pm25)
                     .slice(0, 5)
                     .map((a) => {
-                      const aAqi = getAqiLevel(a.simPm25)
+                      const aAqi = getAqiLevel(a.pm25)
                       return (
                         <button
                           key={a.ap_idn}
@@ -733,7 +1137,7 @@ export function MapPage({
                         >
                           <span>อ.{a.ap_tn}</span>
                           <span style={{ fontWeight: 700, color: aAqi.color }}>
-                            {a.simPm25.toFixed(1)} µg/m³
+                            {a.pm25.toFixed(1)} µg/m³
                           </span>
                         </button>
                       )

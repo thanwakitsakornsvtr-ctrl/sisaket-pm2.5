@@ -9,6 +9,16 @@ export type AqiLevelKey =
   | 'sensitive'
   | 'unhealthy'
 
+export type UserRole = 'admin' | 'user'
+
+export interface AuthUser {
+  id: number
+  username: string
+  role: UserRole
+  fullName: string
+  organization: string
+}
+
 export interface DateTimeInfo {
   dateThai?: string
   timeThai?: string
@@ -46,6 +56,15 @@ export interface TambonPm25 {
   dt: string
 }
 
+export interface DataHealthReport {
+  validAmphoes: number
+  validTambons: number
+  invalidRecordsSkipped: number
+  dataTimestampIso: string
+  dataAgeMinutes: number
+  isStale: boolean
+}
+
 export interface SisaketDataset {
   source: DataSourceType
   fetchedAt: string
@@ -54,6 +73,7 @@ export interface SisaketDataset {
   province: ProvincePm25
   amphoes: AmphoePm25[]
   tambons: TambonPm25[]
+  health: DataHealthReport
 }
 
 export interface GeoFeatureProperties {
@@ -76,15 +96,208 @@ export interface SisaketGeoData {
   subdistricts: GeoCollection
 }
 
-export interface SimulationConfig {
-  enabled: boolean
-  offset: number
-  multiplier: number
-  scenarioLabel: string
+export interface GroundSensorSite {
+  id: string
+  network: 'DustBoy' | 'Air4Thai'
+  nameTh: string
+  nameEn?: string
+  lat: number
+  lng: number
+  active: boolean
+  version?: string
+  amphoeCode?: number
+  amphoeNameTh?: string
+  tambonCode?: number
+  tambonNameTh?: string
+  note?: string
+}
+
+export interface OpenMeteoHourlyPoint {
+  time: string
+  pm25: number | null
+  isForecast: boolean
+}
+
+export interface OpenMeteoComparison {
+  latitude: number
+  longitude: number
+  currentPm25: number | null
+  currentPm10: number | null
+  currentTime: string
+  hourly: OpenMeteoHourlyPoint[]
+  apiUrl: string
 }
 
 export interface LocationSelection {
   amphoeId: number | null
   tambonId: number | null
   searchQuery: string
+}
+
+export interface PublicGroupAdvice {
+  group: string
+  action: string
+  level: 'safe' | 'caution' | 'alert'
+}
+
+export interface ActivityWindow {
+  windowLabel: string
+  avgCamsPm25: number | null
+  status: 'good' | 'moderate' | 'high'
+  advice: string
+}
+
+export interface PublicAreaPayload {
+  areaCode: string
+  level: AdminLevel
+  nameTh: string
+  parentCode: string
+  parentNameTh: string
+  pm25: number
+  pm25Avg24h: number
+  recordedAt: string
+  guidance: {
+    levelKey: AqiLevelKey
+    labelTh: string
+    color: string
+    groups: PublicGroupAdvice[]
+  }
+  hasGroundSensor: boolean
+  groundSensorCount: number
+  groundSensors: GroundSensorSite[]
+  trustNote: string
+  avgWindSpeedKmh?: number | null
+  topAmphoes?: Array<{
+    area_code: string
+    area_name_th: string
+    pm25: number
+    pm25_avg_24h: number
+  }>
+  forecast?: {
+    currentPm25: number | null
+    hourly: OpenMeteoHourlyPoint[]
+    activityWindows: ActivityWindow[]
+  } | null
+}
+
+export interface PublicSearchItem {
+  id: string
+  type: 'amphoe' | 'tambon' | 'sensor' | 'poi'
+  label: string
+  sublabel: string
+  areaCode: string
+  pm25?: number
+}
+
+export interface WindVector {
+  amphoe_code: string
+  amphoe_name_th: string
+  lat: number
+  lng: number
+  wind_speed_10m: number
+  wind_direction_10m: number
+  temperature_2m: number | null
+  recorded_at: string
+}
+
+export interface HotspotEvent {
+  id: number
+  acq_date: string
+  acq_time: string
+  acq_datetime: string
+  lat: number
+  lng: number
+  confidence: string
+  frp: number | null
+  satellite: string
+  amphoe_code: string
+  amphoe_name_th: string
+  tambon_code: string
+  tambon_name_th: string
+}
+
+export interface WatchlistRule {
+  id: number
+  user_id: number
+  area_level: AdminLevel
+  area_code: string
+  area_name_th: string
+  threshold_pm25: number
+  consecutive_hours: number
+  is_active: number
+  created_at: string
+  created_by: string
+}
+
+export interface AlertLog {
+  id: number
+  rule_id: number
+  area_code: string
+  area_name_th: string
+  pm25: number
+  threshold_pm25: number
+  triggered_at: string
+  acknowledged_by: number | null
+  acknowledged_at: string | null
+  ack_username: string | null
+}
+
+export interface AgencyDashboardPayload {
+  recordedAt: string
+  province: ProvincePm25
+  amphoes: AmphoePm25[]
+  tambons: TambonPm25[]
+  groundSensors: GroundSensorSite[]
+  windVectors: WindVector[]
+  hotspots: HotspotEvent[]
+  hotspotConfig: {
+    configured: boolean
+    source: string
+    bbox: string
+  }
+  activeAlertCount: number
+  storedHoursCount: number
+}
+
+export interface HistoryPoint {
+  bucket: string
+  avg_pm25: number
+  max_pm25: number
+  min_pm25: number
+  samples?: number
+}
+
+export interface AdminUserRecord {
+  id: number
+  username: string
+  role: UserRole
+  full_name: string
+  organization: string
+  is_active: number
+  created_at: string
+  updated_at: string
+}
+
+export interface AdminStatusReport {
+  dbPath: string
+  collectIntervalMinutes: number
+  nasaFirmsConfigured: boolean
+  counts: {
+    users: number
+    pm25Snapshots: number
+    windSnapshots: number
+    hotspotEvents: number
+    watchlistRules: number
+    alertLogs: number
+  }
+  recentRuns: Array<{
+    id: number
+    started_at: string
+    finished_at: string
+    status: string
+    pm25_rows: number
+    wind_rows: number
+    hotspot_rows: number
+    notes: string
+  }>
 }

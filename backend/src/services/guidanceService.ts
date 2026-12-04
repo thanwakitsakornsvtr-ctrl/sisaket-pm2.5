@@ -70,32 +70,28 @@ export function getSisaketGroundSensors(): GroundSensorMeta[] {
   return cachedSensors
 }
 
-export function buildPublicGuidance(pm25: number) {
-  let levelKey: 'very-good' | 'good' | 'moderate' | 'sensitive' | 'unhealthy'
-  let labelTh: string
-  let color: string
-
+export function classifyPm25Level(pm25: number): {
+  levelKey: 'very-good' | 'good' | 'moderate' | 'sensitive' | 'unhealthy'
+  labelTh: string
+  color: string
+} {
   if (pm25 <= 15.0) {
-    levelKey = 'very-good'
-    labelTh = 'ดีมาก'
-    color = '#0284c7'
-  } else if (pm25 <= 25.0) {
-    levelKey = 'good'
-    labelTh = 'ดี'
-    color = '#059669'
-  } else if (pm25 <= 37.5) {
-    levelKey = 'moderate'
-    labelTh = 'ปานกลาง'
-    color = '#d97706'
-  } else if (pm25 <= 75.0) {
-    levelKey = 'sensitive'
-    labelTh = 'เริ่มมีผลกระทบ'
-    color = '#ea580c'
-  } else {
-    levelKey = 'unhealthy'
-    labelTh = 'มีผลกระทบต่อสุขภาพ'
-    color = '#dc2626'
+    return { levelKey: 'very-good', labelTh: 'ดีมาก', color: '#0284c7' }
   }
+  if (pm25 <= 25.0) {
+    return { levelKey: 'good', labelTh: 'ดี', color: '#059669' }
+  }
+  if (pm25 <= 37.5) {
+    return { levelKey: 'moderate', labelTh: 'ปานกลาง', color: '#d97706' }
+  }
+  if (pm25 <= 75.0) {
+    return { levelKey: 'sensitive', labelTh: 'เริ่มมีผลกระทบ', color: '#ea580c' }
+  }
+  return { levelKey: 'unhealthy', labelTh: 'มีผลกระทบต่อสุขภาพ', color: '#dc2626' }
+}
+
+export function buildPublicGuidance(pm25: number) {
+  const { levelKey, labelTh, color } = classifyPm25Level(pm25)
 
   const groups: Record<
     typeof levelKey,

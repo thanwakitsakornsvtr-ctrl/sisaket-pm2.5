@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   AlertCircle,
-  Bookmark,
   Briefcase,
   CheckCircle2,
-  Clock,
   Crosshair,
   Home,
-  Info,
   Loader2,
   MapPin,
   Search,
-  Wind,
   X,
 } from 'lucide-react'
-import { TrendSparkline } from '../components/TrendSparkline'
+import { PublicAirMapCard } from '../components/public/PublicAirMapCard'
+import { PublicAtmosphericHero } from '../components/public/PublicAtmosphericHero'
+import { PublicHourlyForecast } from '../components/public/PublicHourlyForecast'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import {
   ErrorState,
@@ -25,7 +23,12 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { ENV } from '../config/env'
 import { isAbortError } from '../services/client'
 import { publicRepository } from '../services/public/publicRepository'
-import type { PublicAreaPayload, PublicSearchItem } from '../types/pm25'
+import type {
+  GeoCollection,
+  PublicAreaPayload,
+  PublicMapSummaryPayload,
+  PublicSearchItem,
+} from '../types/pm25'
 
 interface PinnedPlace {
   areaCode: string
@@ -60,11 +63,22 @@ function isAreaDataStale(recordedAt: string): boolean {
   return ageMinutes > ENV.gistda.staleThresholdMinutes
 }
 
+const GUIDANCE_BADGE_MAP: Record<
+  'safe' | 'caution' | 'alert',
+  { tone: 'success' | 'warning' | 'danger'; label: string }
+> = {
+  safe: { tone: 'success', label: 'ทำกิจกรรมได้ปกติ' },
+  caution: { tone: 'warning', label: 'เฝ้าระวัง / พกแมสก์' },
+  alert: { tone: 'danger', label: 'ควรเลี่ยงกลางแจ้ง' },
+}
+
 export function PublicPortalPage({
   initialAreaCode,
   onAreaCodeChange,
 }: PublicPortalPageProps) {
   const [area, setArea] = useState<PublicAreaPayload | null>(null)
+  const [mapGeo, setMapGeo] = useState<GeoCollection | null>(null)
+  const [mapSummary, setMapSummary] = useState<PublicMapSummaryPayload | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [refreshing, setRefreshing] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
@@ -84,9 +98,38 @@ export function PublicPortalPage({
     label: string
     areaCode: string
   } | null>(null)
+  const [selectedGroupIdx, setSelectedGroupIdx] = useState(0)
+  const [showAllGroups, setShowAllGroups] = useState(false)
+  const [copiedSummary, setCopiedSummary] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
   const searchWrapRef = useRef<HTMLDivElement | null>(null)
   const onAreaCodeChangeRef = useRef(onAreaCodeChange)
   onAreaCodeChangeRef.current = onAreaCodeChange
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    void Promise.all([
+      publicRepository.districtsGeo(ctrl.signal),
+      publicRepository.mapSummary(ctrl.signal),
+    ])
+      .then(([geo, summary]) => {
+        setMapGeo(geo)
+        setMapSummary(summary)
+      })
+      .catch((err: unknown) => {
+        if (isAbortError(err)) return
+        // Map card gracefully degrades without blocking primary air quality view
+      })
+    return () => ctrl.abort()
+  }, [])
 
   const loadArea = useCallback(
     async (
@@ -282,7 +325,7 @@ export function PublicPortalPage({
 
   if (error && !area) {
     return (
-      <main className="page-container page-container-narrow">
+      <main className="public-portal-container">
         <ErrorState
           title="ไม่สามารถโหลดข้อมูลสภาพอากาศได้"
           message={error}
@@ -302,9 +345,32 @@ export function PublicPortalPage({
         : `ตำบล${area.nameTh} • อำเภอ${area.parentNameTh}`
 
   const isStale = isAreaDataStale(area.recordedAt)
+  const safeGroupIdx =
+    area.guidance.groups.length > 0
+      ? Math.min(selectedGroupIdx, area.guidance.groups.length - 1)
+      : 0
+  const activeGroup = area.guidance.groups[safeGroupIdx]
+
+  const handleCopySummary = async () => {
+    const summaryText = [
+      `${areaHeading}: ${area.pm25.toFixed(1)} µg/m³ (${area.guidance.labelTh})`,
+      `เฉลี่ย 24 ชม. ${area.pm25Avg24h.toFixed(1)} µg/m³ • อัปเดต ${area.recordedAt || '-'}`,
+    ].join('\n')
+
+    try {
+      await navigator.clipboard.writeText(summaryText)
+      setCopiedSummary(true)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopiedSummary(false), 2000)
+    } catch {
+      setStatusMessage(summaryText)
+    }
+  }
 
   return (
-    <main className="page-container page-container-narrow public-page-with-thumb-bar">
+    <main className="public-portal-container public-page-with-thumb-bar">
       {error && area && (
         <PartialBanner
           message={error}
@@ -326,23 +392,12 @@ export function PublicPortalPage({
         />
       )}
 
-      {/* 1. Location-First Search & Pinned Places */}
-      <section className="profile-b-card section-stack" style={{ marginBottom: '16px' }}>
+      {/* 1. Location-First Search Dock & Pinned Places */}
+      <section className="public-dock-section">
         <div className="public-location-bar">
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ minHeight: '42px', whiteSpace: 'nowrap' }}
-            onClick={handleUseGps}
-            disabled={locating}
-          >
-            <Crosshair size={15} className={locating ? 'spin' : ''} />
-            {locating ? 'กำลังระบุตำแหน่ง...' : 'ใช้ตำแหน่ง GPS ปัจจุบัน'}
-          </button>
-
           <div className="public-search-wrap" ref={searchWrapRef}>
-            <div className="search-box-inline" style={{ width: '100%', minHeight: '42px' }}>
-              <Search size={15} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+            <div className="public-pill-search">
+              <Search size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
               <input
                 type="text"
                 role="combobox"
@@ -350,7 +405,6 @@ export function PublicPortalPage({
                 aria-autocomplete="list"
                 aria-controls="public-area-listbox"
                 aria-label="ค้นหาชื่อตำบล อำเภอ โรงเรียน โรงพยาบาล หรือหมู่บ้าน"
-                style={{ width: '100%' }}
                 placeholder="ค้นหา ตำบล, อำเภอ, โรงเรียน, รพ.สต. หรือหมู่บ้าน..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
@@ -363,7 +417,7 @@ export function PublicPortalPage({
                 <Loader2
                   size={15}
                   className="spin"
-                  style={{ color: 'var(--text-muted)' }}
+                  style={{ color: 'var(--text-muted)', flexShrink: 0 }}
                   aria-hidden="true"
                 />
               )}
@@ -433,6 +487,16 @@ export function PublicPortalPage({
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            className="btn btn-primary public-gps-btn"
+            onClick={handleUseGps}
+            disabled={locating}
+          >
+            <Crosshair size={16} className={locating ? 'spin' : ''} />
+            {locating ? 'กำลังระบุตำแหน่ง...' : 'ตำแหน่งของฉัน'}
+          </button>
         </div>
 
         <div className="pinned-bar">
@@ -482,27 +546,6 @@ export function PublicPortalPage({
               </span>
             </button>
           )}
-
-          {area.level !== 'province' && (
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => savePin('home')}
-              >
-                <Bookmark size={13} />
-                ปักหมุดเป็น “บ้าน”
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => savePin('work')}
-              >
-                <Bookmark size={13} />
-                ปักหมุดเป็น “ที่ทำงาน”
-              </button>
-            </div>
-          )}
         </div>
 
         {statusMessage && (
@@ -513,139 +556,113 @@ export function PublicPortalPage({
         )}
       </section>
 
-      {/* 2. Primary Air Quality Decision Card + 24-48h Activity Planner */}
-      <section className="overview-top-grid">
-        <div className="profile-b-card province-summary-card">
-          <div>
-            <div className="card-header-row">
-              <span
-                className="aqi-badge"
-                style={{
-                  background: 'var(--bg-inset)',
-                  color: area.guidance.color,
-                  border: `1px solid ${area.guidance.color}`,
-                }}
-              >
-                ระดับคุณภาพอากาศ: {area.guidance.labelTh}
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {area.avgWindSpeedKmh !== null &&
-                  area.avgWindSpeedKmh !== undefined && (
-                    <span className="subtle-meta tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Wind size={14} aria-hidden="true" /> ลม {area.avgWindSpeedKmh} km/h
-                    </span>
-                  )}
-                <StatusBadge tone={area.hasGroundSensor ? 'success' : 'info'}>
-                  {area.hasGroundSensor
-                    ? `มีเครื่องวัดพื้นดิน ${area.groundSensorCount} จุด`
-                    : 'ประมาณการจากดาวเทียม'}
-                </StatusBadge>
-              </div>
-            </div>
+      {/* 1. Hybrid Atmospheric Weather-Style PM2.5 Stage */}
+      <PublicAtmosphericHero
+        area={area}
+        areaHeading={areaHeading}
+        isHomePinned={pinned.home?.areaCode === area.areaCode}
+        isWorkPinned={pinned.work?.areaCode === area.areaCode}
+        copiedSummary={copiedSummary}
+        onSavePin={savePin}
+        onCopySummary={() => void handleCopySummary()}
+      />
 
-            <h2 className="page-title" style={{ marginTop: '12px', marginBottom: '8px' }}>
-              {areaHeading}
-            </h2>
+      {/* 2. Hourly Forecast Curve & Activity Slot Strip (48h) */}
+      {area.forecast ? (
+        <PublicHourlyForecast
+          currentPm25={area.pm25}
+          forecast={area.forecast}
+        />
+      ) : (
+        <PartialBanner
+          tone="info"
+          message="ไม่สามารถโหลดข้อมูลพยากรณ์รายชั่วโมงในขณะนี้ (ข้อมูลปัจจุบันยังใช้งานได้ตามปกติ)"
+          onRetry={() =>
+            void loadArea(area.level === 'province' ? null : area.areaCode)
+          }
+        />
+      )}
 
-            <div className="hero-pm-row" style={{ marginBottom: '8px' }}>
-              <div>
-                <span className="hero-pm-value" style={{ color: area.guidance.color }}>
-                  {area.pm25.toFixed(1)}
-                </span>
-                <span className="pm-unit">µg/m³</span>
-              </div>
-              <div className="subtle-meta tabular-nums">
-                เฉลี่ย 24 ชม.:{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>
-                  {area.pm25Avg24h.toFixed(1)} µg/m³
-                </strong>
-              </div>
-            </div>
-
-            <div className="subtle-meta tabular-nums" style={{ marginBottom: '8px' }}>
-              ข้อมูลรอบล่าสุด: {area.recordedAt || 'ไม่ระบุเวลา'}
-            </div>
+      {/* 3. Care Group Switcher + Public PM2.5 Radar Map Preview */}
+      <div className="public-bottom-grid">
+        <section className="weather-panel public-guidance-card">
+          <div className="weather-panel-header">
+            <h3 className="weather-panel-title">คำแนะนำตามกลุ่มความเสี่ยง</h3>
+            <button
+              type="button"
+              className="hero-icon-pill"
+              onClick={() => setShowAllGroups((v) => !v)}
+            >
+              {showAllGroups ? 'ดูแบบเลือกทีละกลุ่ม' : `ดูครบทั้ง ${area.guidance.groups.length} กลุ่ม`}
+            </button>
           </div>
 
-          <div className="trust-note-box">
-            <Info size={16} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-            <span>{area.trustNote}</span>
-          </div>
-        </div>
-
-        <div className="profile-b-card section-stack">
-          <div className="card-header-row">
-            <h3 className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <Clock size={16} style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
-              วางแผนทำกิจกรรมล่วงหน้า (24–48 ชม.)
-            </h3>
-          </div>
-
-          {area.forecast ? (
+          {!showAllGroups && activeGroup ? (
             <>
-              <div className="activity-windows-grid">
-                {area.forecast.activityWindows.map((w) => (
-                  <div key={w.windowLabel} className={`activity-window-item ${w.status}`}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                      <strong style={{ fontSize: '0.84rem' }}>{w.windowLabel}</strong>
-                      <span className="tabular-nums" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                        {w.avgCamsPm25 !== null ? `~${w.avgCamsPm25} µg/m³` : 'ยังไม่มีข้อมูล'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                      {w.advice}
-                    </div>
-                  </div>
+              <div className="lifestyle-pills" role="group" aria-label="เลือกกลุ่มเป้าหมาย">
+                {area.guidance.groups.map((g, idx) => (
+                  <button
+                    key={g.group}
+                    type="button"
+                    className={`lifestyle-pill ${idx === safeGroupIdx ? 'active' : ''}`}
+                    aria-pressed={idx === safeGroupIdx}
+                    onClick={() => setSelectedGroupIdx(idx)}
+                  >
+                    {g.group}
+                  </button>
                 ))}
               </div>
-              <TrendSparkline
-                hourly={area.forecast.hourly}
-                gistdaValue={area.pm25}
-                height={80}
-              />
+
+              <div className="guidance-spotlight">
+                <div style={{ flex: '1 1 280px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: '1.02rem' }}>{activeGroup.group}</strong>
+                    <StatusBadge tone={GUIDANCE_BADGE_MAP[activeGroup.level].tone}>
+                      {GUIDANCE_BADGE_MAP[activeGroup.level].label}
+                    </StatusBadge>
+                  </div>
+                  <p className="guidance-spotlight-text">{activeGroup.action}</p>
+                </div>
+              </div>
             </>
           ) : (
-            <PartialBanner
-              tone="info"
-              message="ไม่สามารถโหลดข้อมูลพยากรณ์รายชั่วโมงในขณะนี้ (ข้อมูลปัจจุบันยังใช้งานได้ตามปกติ)"
-              onRetry={() =>
-                void loadArea(area.level === 'province' ? null : area.areaCode)
-              }
-            />
-          )}
-        </div>
-      </section>
-
-      {/* 3. Actionable Guidance by Population Group */}
-      <section className="profile-b-card">
-        <h3 className="section-title" style={{ marginBottom: '12px' }}>
-          คำแนะนำการปฏิบัติตัวสำหรับประชาชนและกลุ่มเสี่ยง
-        </h3>
-        <div className="guidance-list">
-          {area.guidance.groups.map((g) => (
-            <div key={g.group} className="guidance-row">
-              <div className="guidance-group">
-                {g.level === 'safe' ? (
-                  <CheckCircle2 size={16} style={{ color: 'var(--status-success)' }} aria-hidden="true" />
-                ) : (
-                  <AlertCircle
-                    size={16}
-                    style={{
-                      color:
-                        g.level === 'alert'
-                          ? 'var(--status-danger)'
-                          : 'var(--status-warning)',
-                    }}
-                    aria-hidden="true"
-                  />
-                )}
-                <strong>{g.group}</strong>
-              </div>
-              <div className="guidance-action">{g.action}</div>
+            <div className="guidance-list">
+              {area.guidance.groups.map((g) => (
+                <div key={g.group} className="guidance-row">
+                  <div className="guidance-group">
+                    {g.level === 'safe' ? (
+                      <CheckCircle2 size={16} style={{ color: 'var(--status-success)' }} aria-hidden="true" />
+                    ) : (
+                      <AlertCircle
+                        size={16}
+                        style={{
+                          color:
+                            g.level === 'alert'
+                              ? 'var(--status-danger)'
+                              : 'var(--status-warning)',
+                        }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <strong>{g.group}</strong>
+                  </div>
+                  <div className="guidance-action">{g.action}</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+          )}
+        </section>
+
+        <PublicAirMapCard
+          geo={mapGeo}
+          summary={mapSummary}
+          activeAreaCode={area.areaCode}
+          activeParentCode={area.parentCode}
+          onSelectAmphoe={(code, nameTh) =>
+            void loadArea(code, `เลือกดูพื้นที่จากแผนที่: อำเภอ${nameTh}`)
+          }
+        />
+      </div>
 
       {/* Mobile Thumb-Zone Action Bar */}
       <nav className="mobile-thumb-bar" aria-label="ทางลัดตำแหน่งพื้นที่">

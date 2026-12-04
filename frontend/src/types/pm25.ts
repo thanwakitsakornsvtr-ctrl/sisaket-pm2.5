@@ -167,6 +167,8 @@ export interface PublicAreaPayload {
   groundSensors: GroundSensorSite[]
   trustNote: string
   avgWindSpeedKmh?: number | null
+  windDirectionDeg?: number | null
+  temperatureC?: number | null
   topAmphoes?: Array<{
     area_code: string
     area_name_th: string
@@ -187,6 +189,20 @@ export interface PublicSearchItem {
   sublabel: string
   areaCode: string
   pm25?: number
+}
+
+export interface PublicMapSummaryPayload {
+  recordedAt: string
+  amphoes: Array<{
+    areaCode: string
+    nameTh: string
+    pm25: number
+    pm25Avg24h: number
+    levelKey: AqiLevelKey
+    labelTh: string
+    color: string
+  }>
+  groundSensors: GroundSensorSite[]
 }
 
 export interface WindVector {

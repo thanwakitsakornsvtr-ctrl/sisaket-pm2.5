@@ -76,13 +76,66 @@
   --line-height-heading: 1.35;
   --line-height-body: 1.6;
 
-  /* 10. Motion Physics (Mode A: Snappy & Restrained) */
+  /* 10. Motion Physics (Mode A: Snappy & Mode B: Expressive Showcase) */
   --duration-fast: 140ms;
   --duration-normal: 200ms;
+  --duration-expressive: 280ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* 11. Focus Ring */
   --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent-primary);
+
+  /* 12. Profile B: Public Air-Mood Ambient Tokens (WCAG AA Safe) */
+  --mood-very-good-bg: linear-gradient(145deg, #f0f9ff 0%, #e0f2fe 100%);
+  --mood-very-good-border: #bae6fd;
+  --mood-very-good-accent: #0284c7;
+
+  --mood-good-bg: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%);
+  --mood-good-border: #a7f3d0;
+  --mood-good-accent: #059669;
+
+  --mood-moderate-bg: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
+  --mood-moderate-border: #fde68a;
+  --mood-moderate-accent: #b45309;
+
+  --mood-sensitive-bg: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%);
+  --mood-sensitive-border: #fdba74;
+  --mood-sensitive-accent: #c2410c;
+
+  --mood-unhealthy-bg: linear-gradient(145deg, #fef2f2 0%, #fee2e2 100%);
+  --mood-unhealthy-border: #fca5a5;
+  --mood-unhealthy-accent: #b91c1c;
+
+  /* 13. Atmospheric Weather-Style Sky Scenes (Public Portal Hybrid) */
+  --sky-very-good: linear-gradient(155deg, #0b4f8c 0%, #0284c7 52%, #38bdf8 100%);
+  --sky-very-good-hill-1: rgba(7, 57, 102, 0.52);
+  --sky-very-good-hill-2: rgba(6, 40, 72, 0.78);
+  --sky-very-good-ring: #7dd3fc;
+
+  --sky-good: linear-gradient(155deg, #064e3b 0%, #059669 55%, #34d399 100%);
+  --sky-good-hill-1: rgba(6, 78, 59, 0.56);
+  --sky-good-hill-2: rgba(2, 44, 34, 0.82);
+  --sky-good-ring: #6ee7b7;
+
+  --sky-moderate: linear-gradient(155deg, #273449 0%, #475569 48%, #c27821 100%);
+  --sky-moderate-hill-1: rgba(30, 41, 59, 0.62);
+  --sky-moderate-hill-2: rgba(15, 23, 42, 0.86);
+  --sky-moderate-ring: #fcd34d;
+
+  --sky-sensitive: linear-gradient(155deg, #431407 0%, #9a3412 52%, #ea580c 100%);
+  --sky-sensitive-hill-1: rgba(67, 20, 7, 0.62);
+  --sky-sensitive-hill-2: rgba(39, 12, 4, 0.86);
+  --sky-sensitive-ring: #fdba74;
+
+  --sky-unhealthy: linear-gradient(155deg, #1e1626 0%, #7f1d1d 55%, #b91c1c 100%);
+  --sky-unhealthy-hill-1: rgba(69, 10, 10, 0.65);
+  --sky-unhealthy-hill-2: rgba(28, 7, 10, 0.88);
+  --sky-unhealthy-ring: #fca5a5;
+
+  --weather-hud-bg: rgba(10, 19, 34, 0.56);
+  --weather-hud-border: rgba(255, 255, 255, 0.2);
+  --weather-hud-text: #f8fafc;
+  --weather-hud-muted: rgba(226, 232, 240, 0.86);
 }
 
 [data-theme="dark"] {
@@ -122,12 +175,34 @@
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-popover: 0 6px 20px rgba(0, 0, 0, 0.4);
   --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.55);
+
+  /* Profile B: Dark Mode Air-Mood Ambient Tokens (WCAG AA Safe) */
+  --mood-very-good-bg: linear-gradient(145deg, #0c1f33 0%, #0b2942 100%);
+  --mood-very-good-border: rgba(56, 189, 248, 0.35);
+  --mood-very-good-accent: #38bdf8;
+
+  --mood-good-bg: linear-gradient(145deg, #0b241d 0%, #0d2f24 100%);
+  --mood-good-border: rgba(52, 211, 153, 0.35);
+  --mood-good-accent: #34d399;
+
+  --mood-moderate-bg: linear-gradient(145deg, #271e0b 0%, #33260c 100%);
+  --mood-moderate-border: rgba(251, 191, 36, 0.35);
+  --mood-moderate-accent: #fbbf24;
+
+  --mood-sensitive-bg: linear-gradient(145deg, #2b170b 0%, #381d0d 100%);
+  --mood-sensitive-border: rgba(251, 146, 60, 0.38);
+  --mood-sensitive-accent: #fb923c;
+
+  --mood-unhealthy-bg: linear-gradient(145deg, #2b1114 0%, #381418 100%);
+  --mood-unhealthy-border: rgba(248, 113, 113, 0.38);
+  --mood-unhealthy-accent: #f87171;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;
     --duration-normal: 0ms;
+    --duration-expressive: 0ms;
   }
 
   *,

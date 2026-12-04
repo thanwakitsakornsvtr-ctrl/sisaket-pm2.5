@@ -4,6 +4,7 @@ import { getDb } from '../db/database.js'
 import {
   buildActivityWindows,
   buildPublicGuidance,
+  classifyPm25Level,
   getSisaketGroundSensors,
 } from '../services/guidanceService.js'
 import {
@@ -14,45 +15,149 @@ import {
 
 export const publicRouter = Router()
 
+interface CachedForecastPayload {
+  currentPm25: number | null
+  hourly: Array<{ time: string; pm25: number | null; isForecast: boolean }>
+  activityWindows: ReturnType<typeof buildActivityWindows>
+}
+
+const OPEN_METEO_CACHE_TTL_MS = 5 * 60 * 1000
+const openMeteoCache = new Map<
+  string,
+  { expiresAt: number; payload: CachedForecastPayload }
+>()
+
 async function fetchOpenMeteoHourly(lat: number, lng: number) {
-  try {
-    const params = new URLSearchParams({
-      latitude: String(lat),
-      longitude: String(lng),
-      current: 'pm2_5',
-      hourly: 'pm2_5',
-      past_days: '1',
-      forecast_days: '2',
-      timezone: 'Asia/Bangkok',
-    })
-    const res = await fetch(
-      `${SERVER_ENV.openMeteo.airQualityBaseUrl}/air-quality?${params.toString()}`,
-      { cache: 'no-store' }
-    )
-    if (!res.ok) return null
-    const data = (await res.json()) as {
-      current?: { time: string; pm2_5?: number }
-      hourly?: { time: string[]; pm2_5: Array<number | null> }
+  const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)}`
+  const cached = openMeteoCache.get(cacheKey)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.payload
+  }
+
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lng),
+    current: 'pm2_5',
+    hourly: 'pm2_5',
+    past_days: '1',
+    forecast_days: '2',
+    timezone: 'Asia/Bangkok',
+  })
+  const url = `${SERVER_ENV.openMeteo.airQualityBaseUrl}/air-quality?${params.toString()}`
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!res.ok) continue
+      const data = (await res.json()) as {
+        current?: { time: string; pm2_5?: number }
+        hourly?: { time: string[]; pm2_5: Array<number | null> }
+      }
+      const nowTime = data.current?.time ?? ''
+      const nowMs = nowTime ? Date.parse(nowTime) : Date.now()
+      const times = data.hourly?.time ?? []
+      const vals = data.hourly?.pm2_5 ?? []
+      const hourly = times.map((t, i) => ({
+        time: t,
+        pm25: typeof vals[i] === 'number' ? vals[i] : null,
+        isForecast: Date.parse(t) > nowMs,
+      }))
+      const payload: CachedForecastPayload = {
+        currentPm25:
+          typeof data.current?.pm2_5 === 'number' ? data.current.pm2_5 : null,
+        hourly,
+        activityWindows: buildActivityWindows(
+          hourly.filter(
+            (h) => h.isForecast || Date.parse(h.time) >= nowMs - 6 * 3600000
+          )
+        ),
+      }
+      openMeteoCache.set(cacheKey, {
+        expiresAt: Date.now() + OPEN_METEO_CACHE_TTL_MS,
+        payload,
+      })
+      return payload
+    } catch {
+      // retry once before falling back cleanly
     }
-    const nowTime = data.current?.time ?? ''
-    const nowMs = nowTime ? Date.parse(nowTime) : Date.now()
-    const times = data.hourly?.time ?? []
-    const vals = data.hourly?.pm2_5 ?? []
-    const hourly = times.map((t, i) => ({
-      time: t,
-      pm25: typeof vals[i] === 'number' ? vals[i] : null,
-      isForecast: Date.parse(t) > nowMs,
-    }))
+  }
+
+  return cached?.payload ?? null
+}
+
+function getAreaWeatherTelemetry(
+  db: ReturnType<typeof getDb>,
+  level: 'province' | 'amphoe' | 'tambon',
+  areaCode: string,
+  parentCode: string
+) {
+  if (level === 'province') {
+    const provWind = db
+      .prepare(
+        `SELECT AVG(wind_speed_10m) as avg_speed,
+                AVG(temperature_2m) as avg_temp
+         FROM wind_snapshots
+         WHERE recorded_at = (SELECT MAX(recorded_at) FROM wind_snapshots)`
+      )
+      .get() as { avg_speed: number | null; avg_temp: number | null } | undefined
+
+    const capitalWind = db
+      .prepare(
+        `SELECT wind_direction_10m
+         FROM wind_snapshots
+         WHERE recorded_at = (SELECT MAX(recorded_at) FROM wind_snapshots)
+         ORDER BY amphoe_code ASC LIMIT 1`
+      )
+      .get() as { wind_direction_10m: number | null } | undefined
+
     return {
-      currentPm25:
-        typeof data.current?.pm2_5 === 'number' ? data.current.pm2_5 : null,
-      hourly,
-      activityWindows: buildActivityWindows(
-        hourly.filter((h) => h.isForecast || Date.parse(h.time) >= nowMs - 6 * 3600000)
-      ),
+      avgWindSpeedKmh:
+        typeof provWind?.avg_speed === 'number'
+          ? Number(provWind.avg_speed.toFixed(1))
+          : null,
+      windDirectionDeg:
+        typeof capitalWind?.wind_direction_10m === 'number'
+          ? Math.round(capitalWind.wind_direction_10m)
+          : null,
+      temperatureC:
+        typeof provWind?.avg_temp === 'number'
+          ? Number(provWind.avg_temp.toFixed(1))
+          : null,
     }
-  } catch {
-    return null
+  }
+
+  const targetAmphoeCode = level === 'tambon' ? parentCode : areaCode
+  const windRow = db
+    .prepare(
+      `SELECT wind_speed_10m, wind_direction_10m, temperature_2m
+       FROM wind_snapshots
+       WHERE amphoe_code = ?
+       ORDER BY recorded_at DESC LIMIT 1`
+    )
+    .get(targetAmphoeCode) as
+    | {
+        wind_speed_10m: number | null
+        wind_direction_10m: number | null
+        temperature_2m: number | null
+      }
+    | undefined
+
+  return {
+    avgWindSpeedKmh:
+      typeof windRow?.wind_speed_10m === 'number'
+        ? Number(windRow.wind_speed_10m.toFixed(1))
+        : null,
+    windDirectionDeg:
+      typeof windRow?.wind_direction_10m === 'number'
+        ? Math.round(windRow.wind_direction_10m)
+        : null,
+    temperatureC:
+      typeof windRow?.temperature_2m === 'number'
+        ? Number(windRow.temperature_2m.toFixed(1))
+        : null,
   }
 }
 
@@ -117,6 +222,13 @@ function buildAreaPayload(areaCode: string) {
     if (f) centroid = getCentroid(f.geometry)
   }
 
+  const weather = getAreaWeatherTelemetry(
+    db,
+    row.level,
+    row.area_code,
+    row.parent_code
+  )
+
   return {
     areaCode: row.area_code,
     level: row.level,
@@ -131,6 +243,9 @@ function buildAreaPayload(areaCode: string) {
     groundSensorCount: sensors.length,
     groundSensors: sensors,
     trustNote,
+    avgWindSpeedKmh: weather.avgWindSpeedKmh,
+    windDirectionDeg: weather.windDirectionDeg,
+    temperatureC: weather.temperatureC,
     centroid,
   }
 }
@@ -153,14 +268,6 @@ publicRouter.get('/overview', async (_req, res) => {
     )
     .all()
 
-  const latestWind = db
-    .prepare(
-      `SELECT AVG(wind_speed_10m) as avg_speed
-       FROM wind_snapshots
-       WHERE recorded_at = (SELECT MAX(recorded_at) FROM wind_snapshots)`
-    )
-    .get() as { avg_speed: number | null } | undefined
-
   const forecast = await fetchOpenMeteoHourly(
     payload.centroid.lat,
     payload.centroid.lng
@@ -168,12 +275,55 @@ publicRouter.get('/overview', async (_req, res) => {
 
   res.json({
     ...payload,
-    avgWindSpeedKmh:
-      typeof latestWind?.avg_speed === 'number'
-        ? Number(latestWind.avg_speed.toFixed(1))
-        : null,
     topAmphoes,
     forecast,
+  })
+})
+
+publicRouter.get('/map-summary', (_req, res) => {
+  const db = getDb()
+  const latest = db
+    .prepare(
+      `SELECT MAX(recorded_at) as recorded_at
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = 'amphoe'`
+    )
+    .get() as { recorded_at: string | null } | undefined
+
+  if (!latest?.recorded_at) {
+    res.status(503).json({ error: 'ยังไม่มีข้อมูลแผนที่ในระบบ กรุณารอสักครู่' })
+    return
+  }
+
+  const rows = db
+    .prepare(
+      `SELECT area_code, area_name_th, pm25, pm25_avg_24h
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = 'amphoe' AND recorded_at = ?
+       ORDER BY pm25 DESC`
+    )
+    .all(latest.recorded_at) as Array<{
+    area_code: string
+    area_name_th: string
+    pm25: number
+    pm25_avg_24h: number
+  }>
+
+  res.json({
+    recordedAt: latest.recorded_at,
+    amphoes: rows.map((r) => {
+      const cls = classifyPm25Level(r.pm25)
+      return {
+        areaCode: r.area_code,
+        nameTh: r.area_name_th,
+        pm25: r.pm25,
+        pm25Avg24h: r.pm25_avg_24h,
+        levelKey: cls.levelKey,
+        labelTh: cls.labelTh,
+        color: cls.color,
+      }
+    }),
+    groundSensors: getSisaketGroundSensors(),
   })
 })
 

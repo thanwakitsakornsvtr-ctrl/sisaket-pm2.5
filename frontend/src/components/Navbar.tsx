@@ -56,7 +56,7 @@ export function PublicHeader({
               <span className="brand-region-tag">GISTDA • GIS</span>
             </div>
             <p className="brand-subtitle">
-              ศูนย์ข้อมูลคุณภาพอากาศสำหรับประชาชน จ.{ENV.province.nameTh}
+              คุณภาพอากาศวันนี้ • จ.{ENV.province.nameTh}
             </p>
           </div>
         </div>
@@ -75,7 +75,7 @@ export function PublicHeader({
           {authUser ? (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn public-agency-btn btn-sm"
               onClick={onEnterWorkspace}
             >
               <LayoutGrid size={14} />
@@ -84,7 +84,7 @@ export function PublicHeader({
           ) : (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn public-agency-btn btn-sm"
               onClick={onOpenLogin}
             >
               <LogIn size={14} />

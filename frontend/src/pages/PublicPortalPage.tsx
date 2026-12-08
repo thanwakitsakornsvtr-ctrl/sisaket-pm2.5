@@ -598,7 +598,14 @@ export function PublicPortalPage({
       <div className="public-bottom-grid">
         <section className="weather-panel public-guidance-card">
           <div className="weather-panel-header">
-            <h3 className="weather-panel-title">คำแนะนำตามกลุ่มความเสี่ยง</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h3 className="weather-panel-title">คำแนะนำตามกลุ่มความเสี่ยง</h3>
+              {area.guidance.timeSlotLabel && (
+                <StatusBadge tone="info" dot={false}>
+                  {area.guidance.timeSlotLabel}
+                </StatusBadge>
+              )}
+            </div>
             <button
               type="button"
               className="hero-icon-pill"

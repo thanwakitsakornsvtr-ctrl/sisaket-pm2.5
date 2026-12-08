@@ -66,6 +66,11 @@ const AgencyToolsPage = lazy(() =>
 const MethodologyPage = lazy(() =>
   import('./pages/MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
 )
+const PublicMethodologyPage = lazy(() =>
+  import('./pages/PublicMethodologyPage').then((m) => ({
+    default: m.PublicMethodologyPage,
+  }))
+)
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 )
@@ -570,25 +575,10 @@ export function App() {
                   />
                 </main>
               ) : publicMethodology ? (
-                <MethodologyPage
-                  dataset={{
-                    source: publicMethodology.source,
-                    fetchedAt: publicMethodology.fetchedAt,
-                    province: publicMethodology.province,
-                    amphoes: publicMethodology.amphoes,
-                    tambons: publicMethodology.tambons,
-                    health: publicMethodology.health,
-                  }}
-                  groundSensors={[]}
-                  groundComparison={publicMethodology.groundComparison}
-                  openMeteo={publicMethodology.openMeteo}
-                  openMeteoLoading={false}
-                  windVectors={publicMethodology.windVectors}
-                  hotspotSummary={publicMethodology.hotspotSummary}
-                  guidanceOverride={publicMethodology.guidance.groups}
-                  userRole={null}
-                  onNavigate={handleChangePage}
-                  onRefreshPublic={() => void loadPublicMethodology()}
+                <PublicMethodologyPage
+                  data={publicMethodology}
+                  onBackToPublic={() => handleChangePage('public')}
+                  onRefresh={() => void loadPublicMethodology()}
                 />
               ) : null}
             </Suspense>

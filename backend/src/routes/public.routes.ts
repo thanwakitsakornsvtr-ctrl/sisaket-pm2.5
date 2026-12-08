@@ -239,7 +239,7 @@ function buildAreaPayload(areaCode: string) {
     pm25: row.pm25,
     pm25Avg24h: row.pm25_avg_24h,
     recordedAt: row.recorded_at,
-    guidance: buildPublicGuidance(row.pm25),
+    guidance: buildPublicGuidance(row.pm25, { windSpeedKmh: weather.avgWindSpeedKmh }),
     hasGroundSensor,
     groundSensorCount: sensors.length,
     groundSensors: sensors,

@@ -96,3 +96,22 @@ test('buildCitizenGuidance returns 5 citizen groups for each AQI tier', () => {
     assert.equal(res.groups[1].level, s.expectedLevel)
   }
 })
+
+test('buildCitizenGuidance adapts advice to morning, afternoon, evening, and night slots', () => {
+  const morning = buildCitizenGuidance(30, { hour: 7 })
+  assert.equal(morning.timeSlot, 'morning')
+  assert.match(morning.groups[1].action, /เช้า/)
+
+  const afternoon = buildCitizenGuidance(30, { hour: 13 })
+  assert.equal(afternoon.timeSlot, 'afternoon')
+  assert.doesNotMatch(afternoon.groups[1].action, /เช้าตรู่/)
+
+  const evening = buildCitizenGuidance(30, { hour: 17 })
+  assert.equal(evening.timeSlot, 'evening')
+  assert.match(evening.groups[1].action, /เย็น/)
+  assert.doesNotMatch(evening.groups[1].action, /เช้า/)
+
+  const night = buildCitizenGuidance(55, { hour: 22 })
+  assert.equal(night.timeSlot, 'night')
+  assert.doesNotMatch(night.groups[1].action, /เข้าแถว|เช้า/)
+})

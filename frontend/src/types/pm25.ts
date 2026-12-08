@@ -168,6 +168,8 @@ export interface PublicAreaPayload {
     levelKey: AqiLevelKey
     labelTh: string
     color: string
+    timeSlot?: 'morning' | 'afternoon' | 'evening' | 'night'
+    timeSlotLabel?: string
     groups: PublicGroupAdvice[]
   }
   hasGroundSensor: boolean
@@ -351,6 +353,8 @@ export interface PublicMethodologyPayload {
     levelKey: AqiLevelKey
     labelTh: string
     color: string
+    timeSlot?: 'morning' | 'afternoon' | 'evening' | 'night'
+    timeSlotLabel?: string
     groups: PublicGroupAdvice[]
   }
 }

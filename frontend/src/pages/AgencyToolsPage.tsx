@@ -26,6 +26,8 @@ import type {
   AgencyDashboardPayload,
   AlertLog,
   HistoryPoint,
+  HotspotScope,
+  HotspotsPagePayload,
   WatchlistRule,
 } from '../types/pm25'
 import { getAqiLevel } from '../utils/aqi'
@@ -75,6 +77,41 @@ export function AgencyToolsPage({
   const [submittingRule, setSubmittingRule] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [exporting, setExporting] = useState<boolean>(false)
+
+  // Hotspots scope & pagination (default: sisaket)
+  const [hotspotScope, setHotspotScope] = useState<HotspotScope>('sisaket')
+  const [hotspotPage, setHotspotPage] = useState<number>(1)
+  const [hotspotResult, setHotspotResult] = useState<HotspotsPagePayload | null>(null)
+  const [hotspotLoading, setHotspotLoading] = useState<boolean>(false)
+  const [hotspotError, setHotspotError] = useState<string | null>(null)
+
+  const loadHotspots = useCallback(
+    async (scope: HotspotScope, page: number, signal?: AbortSignal) => {
+      setHotspotLoading(true)
+      setHotspotError(null)
+      try {
+        const res = await agencyRepository.hotspots(scope, page, 20, signal)
+        setHotspotResult(res)
+      } catch (err) {
+        if (isAbortError(err)) return
+        setHotspotError(
+          err instanceof Error
+            ? err.message
+            : 'ไม่สามารถโหลดข้อมูลจุดความร้อนได้'
+        )
+      } finally {
+        setHotspotLoading(false)
+      }
+    },
+    []
+  )
+
+  useEffect(() => {
+    if (activeTab !== 'hotspots') return
+    const controller = new AbortController()
+    void loadHotspots(hotspotScope, hotspotPage, controller.signal)
+    return () => controller.abort()
+  }, [activeTab, hotspotScope, hotspotPage, loadHotspots])
 
   const handleSelectTab = (tab: AgencySubTab) => {
     setActiveTab(tab)
@@ -602,44 +639,147 @@ export function AgencyToolsPage({
             </StatusBadge>
           </div>
 
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+            }}
+          >
+            <div className="level-tabs" role="tablist" aria-label="ขอบเขตจุดความร้อน">
+              {(
+                [
+                  { id: 'sisaket', label: 'ศรีสะเกษ' },
+                  { id: 'thailand', label: 'ประเทศไทย' },
+                  { id: 'world', label: 'ทั้งโลก' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={hotspotScope === opt.id}
+                  className={`level-tab ${hotspotScope === opt.id ? 'active' : ''}`}
+                  onClick={() => {
+                    setHotspotScope(opt.id)
+                    setHotspotPage(1)
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {hotspotResult && hotspotResult.configured && (
+              <span className="subtle-meta tabular-nums">
+                ทั้งหมด {hotspotResult.total.toLocaleString('th-TH')} จุด • กรอบ{' '}
+                <code className="font-mono">{hotspotResult.bbox}</code>
+              </span>
+            )}
+          </div>
+
           {!agencyData?.hotspotConfig.configured ? (
             <EmptyState
               title="ยังไม่ได้เชื่อมต่อแหล่งข้อมูลจุดความร้อน"
               description={`ผู้ดูแลระบบสามารถเพิ่มคีย์ NASA FIRMS ในการตั้งค่าเซิร์ฟเวอร์ (พื้นที่กรอบ ${agencyData?.hotspotConfig.bbox ?? 'ศรีสะเกษ'}) เพื่อให้จุดความร้อนแสดงอัตโนมัติ`}
             />
-          ) : agencyData.hotspots.length === 0 ? (
+          ) : hotspotLoading && !hotspotResult ? (
+            <LoadingSkeleton
+              variant="workspace"
+              message="กำลังดึงจุดความร้อนจากดาวเทียม NASA FIRMS..."
+            />
+          ) : hotspotError ? (
+            <ErrorState
+              message={hotspotError}
+              onRetry={() => void loadHotspots(hotspotScope, hotspotPage)}
+            />
+          ) : !hotspotResult || hotspotResult.items.length === 0 ? (
             <EmptyState
-              title="ไม่พบจุดความร้อนในช่วง 48 ชั่วโมงล่าสุด"
-              description="ไม่พบสัญญาณจุดความร้อนจากดาวเทียมในขอบเขตพื้นที่จังหวัดศรีสะเกษ"
+              title="ไม่พบจุดความร้อนในช่วงเวลาล่าสุด"
+              description={`ไม่พบสัญญาณจุดความร้อนจากดาวเทียม (${hotspotResult?.source ?? 'VIIRS_SNPP_NRT'}) ในขอบเขต${
+                hotspotScope === 'sisaket'
+                  ? 'จังหวัดศรีสะเกษ'
+                  : hotspotScope === 'thailand'
+                    ? 'ประเทศไทย'
+                    : 'ทั่วโลก'
+              }`}
             />
           ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>วัน-เวลา</th>
-                    <th>อำเภอ / ตำบล</th>
-                    <th className="num">กำลังความร้อน (MW)</th>
-                    <th>ความเชื่อมั่น</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {agencyData.hotspots.slice(0, 20).map((h) => (
-                    <tr key={h.id}>
-                      <td className="tabular-nums">
-                        {h.acq_date} {h.acq_time}
-                      </td>
-                      <td>
-                        {h.tambon_name_th ? `ต.${h.tambon_name_th} ` : ''}
-                        {h.amphoe_name_th}
-                      </td>
-                      <td className="num">{h.frp ?? 'ไม่ระบุ'}</td>
-                      <td>{h.confidence || 'ไม่ระบุ'}</td>
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>วัน-เวลา (UTC)</th>
+                      <th>พื้นที่ / พิกัด (Lat, Lng)</th>
+                      <th className="num">กำลังความร้อน (MW)</th>
+                      <th>ความเชื่อมั่น</th>
+                      <th>ดาวเทียม</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {hotspotResult.items.map((h) => (
+                      <tr key={h.id}>
+                        <td className="tabular-nums">
+                          {h.acq_date} {h.acq_time}
+                        </td>
+                        <td>
+                          {h.tambon_name_th || h.amphoe_name_th ? (
+                            <>
+                              {h.tambon_name_th ? `ต.${h.tambon_name_th} ` : ''}
+                              {h.amphoe_name_th}
+                              <div className="subtle-meta font-mono">
+                                {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="font-mono">
+                              {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="num">{h.frp !== null ? h.frp.toFixed(1) : 'ไม่ระบุ'}</td>
+                        <td>{h.confidence || 'ไม่ระบุ'}</td>
+                        <td>{h.satellite || 'VIIRS'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {hotspotResult.totalPages > 1 && (
+                <div className="pagination-bar tabular-nums" aria-label="ตัวแบ่งหน้าจุดความร้อน">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={hotspotLoading || hotspotResult.page <= 1}
+                    onClick={() => setHotspotPage((p) => Math.max(1, p - 1))}
+                  >
+                    ก่อนหน้า
+                  </button>
+                  <span className="subtle-meta">
+                    หน้า {hotspotResult.page} / {hotspotResult.totalPages} (ทั้งหมด{' '}
+                    {hotspotResult.total.toLocaleString('th-TH')} จุด)
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={
+                      hotspotLoading || hotspotResult.page >= hotspotResult.totalPages
+                    }
+                    onClick={() =>
+                      setHotspotPage((p) =>
+                        Math.min(hotspotResult.totalPages, p + 1)
+                      )
+                    }
+                  >
+                    ถัดไป
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
@@ -763,7 +903,16 @@ export function AgencyToolsPage({
   )
 }
 
+function formatBucketLabel(bucket: string): string {
+  const m = bucket.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/)
+  if (!m) return bucket
+  const [, , mm, dd, hm] = m
+  return hm ? `${dd}/${mm} ${hm}` : `${dd}/${mm}`
+}
+
 function HistorySvgChart({ points }: { points: HistoryPoint[] }) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null)
+
   if (points.length === 0) {
     return (
       <div className="trust-note-box">
@@ -774,28 +923,57 @@ function HistorySvgChart({ points }: { points: HistoryPoint[] }) {
 
   if (points.length === 1) {
     const p = points[0]
+    const aqi = getAqiLevel(p.avg_pm25)
     return (
       <div className="trust-note-box tabular-nums">
         <span>
-          มีข้อมูลเริ่มต้น <strong>1 จุด</strong> ({p.bucket}): ค่าเฉลี่ย{' '}
-          <strong>{p.avg_pm25.toFixed(1)} µg/m³</strong> — กราฟเส้นจะวาดอัตโนมัติเมื่อสะสมข้อมูลครบ 2 รอบขึ้นไป
+          มีข้อมูลเริ่มต้น <strong>1 จุด</strong> ({formatBucketLabel(p.bucket)}): ค่าเฉลี่ย{' '}
+          <strong style={{ color: aqi.color }}>{p.avg_pm25.toFixed(1)} µg/m³</strong>{' '}
+          (ต่ำสุด {p.min_pm25.toFixed(1)} • สูงสุด {p.max_pm25.toFixed(1)}) — กราฟเส้นจะวาดอัตโนมัติเมื่อสะสมข้อมูลครบ 2 รอบขึ้นไป
         </span>
       </div>
     )
   }
 
-  const width = 460
-  const height = 150
-  const pad = 18
-  const vals = points.flatMap((p) => [p.avg_pm25, p.max_pm25])
-  const minV = Math.max(0, Math.min(...vals) - 2)
-  const maxV = Math.max(...vals, 20) + 2
+  const latest = points[points.length - 1]
+  const latestAqi = getAqiLevel(latest.avg_pm25)
+  const overallAvg =
+    points.reduce((acc, p) => acc + p.avg_pm25, 0) / points.length
+  const overallMax = Math.max(...points.map((p) => p.max_pm25))
+  const hovered =
+    activeIdx !== null && activeIdx >= 0 && activeIdx < points.length
+      ? points[activeIdx]
+      : latest
+
+  const width = 640
+  const height = 220
+  const padLeft = 42
+  const padRight = 16
+  const padTop = 18
+  const padBottom = 30
+  const plotW = width - padLeft - padRight
+  const plotH = height - padTop - padBottom
+
+  const vals = points.flatMap((p) => [p.min_pm25, p.avg_pm25, p.max_pm25])
+  const rawMin = Math.min(...vals)
+  const rawMax = Math.max(...vals, 37.5)
+  const minV = Math.max(0, Math.floor(rawMin - 2))
+  const maxV = Math.ceil(rawMax + 4)
   const span = maxV - minV || 1
 
   const toX = (i: number) =>
-    pad + (i / (points.length - 1)) * (width - pad * 2)
+    padLeft + (i / (points.length - 1)) * plotW
   const toY = (v: number) =>
-    height - pad - ((v - minV) / span) * (height - pad * 2)
+    padTop + plotH - ((v - minV) / span) * plotH
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+    const val = minV + t * span
+    return { val, y: toY(val) }
+  })
+
+  const thresholdVal = 37.5
+  const showThreshold = thresholdVal >= minV && thresholdVal <= maxV
+  const thresholdY = toY(thresholdVal)
 
   const avgPath = points
     .map(
@@ -804,38 +982,212 @@ function HistorySvgChart({ points }: { points: HistoryPoint[] }) {
     )
     .join(' ')
 
+  const areaPath = `${avgPath} L ${toX(points.length - 1).toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${toX(0).toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+
+  const hasSpread = points.some((p) => p.max_pm25 - p.min_pm25 > 0.2)
+  const rangeBandPath = hasSpread
+    ? [
+        ...points.map(
+          (p, i) =>
+            `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(p.max_pm25).toFixed(1)}`
+        ),
+        ...[...points]
+          .reverse()
+          .map(
+            (p, revIdx) =>
+              `L ${toX(points.length - 1 - revIdx).toFixed(1)} ${toY(p.min_pm25).toFixed(1)}`
+          ),
+        'Z',
+      ].join(' ')
+    : null
+
+  const xTickIndices =
+    points.length <= 3
+      ? points.map((_, i) => i)
+      : [0, Math.floor((points.length - 1) / 2), points.length - 1]
+
   return (
-    <div>
-      <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: '150px' }}>
+    <div className="history-chart-box">
+      <div className="history-chart-kpis tabular-nums">
+        <div className="history-kpi-item">
+          <span className="history-kpi-label">ล่าสุด ({formatBucketLabel(latest.bucket)})</span>
+          <strong className="history-kpi-value" style={{ color: latestAqi.color }}>
+            {latest.avg_pm25.toFixed(1)} µg/m³
+          </strong>
+        </div>
+        <div className="history-kpi-item">
+          <span className="history-kpi-label">เฉลี่ยช่วงเวลา</span>
+          <strong className="history-kpi-value">{overallAvg.toFixed(1)} µg/m³</strong>
+        </div>
+        <div className="history-kpi-item">
+          <span className="history-kpi-label">สูงสุดในช่วง</span>
+          <strong className="history-kpi-value">{overallMax.toFixed(1)} µg/m³</strong>
+        </div>
+      </div>
+
+      <div className="history-chart-inspector tabular-nums">
+        <span>
+          {activeIdx !== null ? 'จุดที่เลือก:' : 'จุดล่าสุด:'}{' '}
+          <strong>{formatBucketLabel(hovered.bucket)}</strong>
+        </span>
+        <span>
+          เฉลี่ย <strong>{hovered.avg_pm25.toFixed(1)}</strong> • ต่ำสุด{' '}
+          <strong>{hovered.min_pm25.toFixed(1)}</strong> • สูงสุด{' '}
+          <strong>{hovered.max_pm25.toFixed(1)}</strong> µg/m³
+          {hovered.samples ? ` (${hovered.samples} รอบ)` : ''}
+        </span>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="history-chart-svg"
+        role="img"
+        aria-label="กราฟแนวโน้ม PM2.5 จากฐานข้อมูล"
+        onMouseLeave={() => setActiveIdx(null)}
+      >
+        <defs>
+          <linearGradient id="historyAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {yTicks.map((t, idx) => (
+          <g key={idx}>
+            <line
+              x1={padLeft}
+              y1={t.y}
+              x2={width - padRight}
+              y2={t.y}
+              stroke="var(--border-subtle)"
+              strokeDasharray="3 3"
+              strokeWidth="1"
+            />
+            <text
+              x={padLeft - 6}
+              y={t.y + 3.5}
+              textAnchor="end"
+              fontSize="10"
+              fill="var(--text-muted)"
+              className="tabular-nums"
+            >
+              {t.val.toFixed(0)}
+            </text>
+          </g>
+        ))}
+
+        {showThreshold && (
+          <g>
+            <line
+              x1={padLeft}
+              y1={thresholdY}
+              x2={width - padRight}
+              y2={thresholdY}
+              stroke="#ea580c"
+              strokeDasharray="5 4"
+              strokeWidth="1.3"
+            />
+            <text
+              x={width - padRight}
+              y={thresholdY - 4}
+              textAnchor="end"
+              fontSize="10"
+              fontWeight="700"
+              fill="#ea580c"
+            >
+              เกณฑ์ 37.5
+            </text>
+          </g>
+        )}
+
+        {rangeBandPath && (
+          <path d={rangeBandPath} fill="var(--accent-primary)" fillOpacity="0.1" />
+        )}
+
+        <path d={areaPath} fill="url(#historyAreaGrad)" />
+
         <path
           d={avgPath}
           fill="none"
           stroke="var(--accent-primary)"
           strokeWidth="2.4"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        {points.map((p, i) => (
-          <circle
-            key={p.bucket}
-            cx={toX(i)}
-            cy={toY(p.avg_pm25)}
-            r="3.2"
-            fill="var(--accent-primary)"
-          />
+
+        {xTickIndices.map((idx) => (
+          <text
+            key={idx}
+            x={toX(idx)}
+            y={height - 8}
+            textAnchor={
+              idx === 0 ? 'start' : idx === points.length - 1 ? 'end' : 'middle'
+            }
+            fontSize="10"
+            fill="var(--text-muted)"
+            className="tabular-nums"
+          >
+            {formatBucketLabel(points[idx].bucket)}
+          </text>
         ))}
+
+        {points.map((p, i) => {
+          const cx = toX(i)
+          const cy = toY(p.avg_pm25)
+          const isSelected = activeIdx === i || (activeIdx === null && i === points.length - 1)
+          const dotColor = getAqiLevel(p.avg_pm25).color
+          return (
+            <g
+              key={p.bucket}
+              style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setActiveIdx(i)}
+              onClick={() => setActiveIdx(i)}
+            >
+              {isSelected && (
+                <line
+                  x1={cx}
+                  y1={padTop}
+                  x2={cx}
+                  y2={padTop + plotH}
+                  stroke="var(--border-strong)"
+                  strokeDasharray="2 2"
+                  strokeWidth="1"
+                />
+              )}
+              <circle cx={cx} cy={cy} r="12" fill="transparent" />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={isSelected ? 5 : 3.2}
+                fill={dotColor}
+                stroke="#ffffff"
+                strokeWidth={isSelected ? 2 : 1.3}
+              />
+            </g>
+          )
+        })}
       </svg>
-      <div
-        className="tabular-nums"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: '0.78rem',
-          color: 'var(--text-muted)',
-        }}
-      >
-        <span>{points[0].bucket}</span>
-        <span>จำนวน {points.length} จุดข้อมูล</span>
-        <span>{points[points.length - 1].bucket}</span>
+
+      <div className="history-chart-legend">
+        <span className="history-legend-item">
+          <span className="history-legend-line" style={{ background: 'var(--accent-primary)' }} />
+          ค่าเฉลี่ย PM2.5 (µg/m³)
+        </span>
+        {hasSpread && (
+          <span className="history-legend-item">
+            <span className="history-legend-swatch" />
+            ช่วงต่ำสุด–สูงสุด
+          </span>
+        )}
+        {showThreshold && (
+          <span className="history-legend-item">
+            <span className="history-legend-dashed" />
+            เกณฑ์เริ่มมีผลกระทบ (37.5)
+          </span>
+        )}
+        <span className="subtle-meta" style={{ marginLeft: 'auto' }}>
+          ทั้งหมด {points.length} จุดข้อมูล
+        </span>
       </div>
     </div>
   )

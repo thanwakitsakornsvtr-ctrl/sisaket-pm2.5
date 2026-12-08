@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getAqiLevel } from '../src/utils/aqi.ts'
+import { buildCitizenGuidance, getAqiLevel } from '../src/utils/aqi.ts'
 import {
   buildHashRoute,
   canAccessPage,
@@ -47,6 +47,7 @@ test('Role-isolation guards restrict admin and json inspector to admin role', ()
   const admin = { ...officer, id: 1, username: 'admin', role: 'admin' as const }
 
   assert.equal(canAccessPage('public', null), true)
+  assert.equal(canAccessPage('methodology', null), true)
   assert.equal(canAccessPage('map', null), false)
   assert.equal(canAccessPage('map', officer), true)
   assert.equal(canAccessPage('admin', officer), false)
@@ -77,4 +78,21 @@ test('escapeHtml neutralizes HTML injection in Leaflet tooltips', () => {
   })
   assert.equal(html.includes('<img'), false)
   assert.equal(html.includes('28.4 µg/m³'), true)
+})
+
+test('buildCitizenGuidance returns 5 citizen groups for each AQI tier', () => {
+  const samples = [
+    { pm: 10, expectedKey: 'very-good', expectedLevel: 'safe' },
+    { pm: 20, expectedKey: 'good', expectedLevel: 'safe' },
+    { pm: 30, expectedKey: 'moderate', expectedLevel: 'caution' },
+    { pm: 55, expectedKey: 'sensitive', expectedLevel: 'alert' },
+    { pm: 95, expectedKey: 'unhealthy', expectedLevel: 'alert' },
+  ] as const
+
+  for (const s of samples) {
+    const res = buildCitizenGuidance(s.pm)
+    assert.equal(res.level.key, s.expectedKey)
+    assert.equal(res.groups.length, 5)
+    assert.equal(res.groups[1].level, s.expectedLevel)
+  }
 })

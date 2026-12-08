@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   AlertCircle,
+  BookOpen,
   Briefcase,
   CheckCircle2,
   Crosshair,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { PublicAirMapCard } from '../components/public/PublicAirMapCard'
+import { PublicAqiGuideStrip } from '../components/public/PublicAqiGuideStrip'
 import { PublicAtmosphericHero } from '../components/public/PublicAtmosphericHero'
 import { PublicHourlyForecast } from '../components/public/PublicHourlyForecast'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -43,6 +45,7 @@ interface PinnedStorage {
 interface PublicPortalPageProps {
   initialAreaCode?: string | null
   onAreaCodeChange?: (areaCode: string | null) => void
+  onOpenMethodology?: () => void
 }
 
 const PINNED_STORAGE_KEY = 'sisaket_pm25_pinned_places'
@@ -75,6 +78,7 @@ const GUIDANCE_BADGE_MAP: Record<
 export function PublicPortalPage({
   initialAreaCode,
   onAreaCodeChange,
+  onOpenMethodology,
 }: PublicPortalPageProps) {
   const [area, setArea] = useState<PublicAreaPayload | null>(null)
   const [mapGeo, setMapGeo] = useState<GeoCollection | null>(null)
@@ -370,7 +374,7 @@ export function PublicPortalPage({
   }
 
   return (
-    <main className="public-portal-container public-page-with-thumb-bar">
+    <main className="public-portal-container">
       {error && area && (
         <PartialBanner
           message={error}
@@ -392,8 +396,19 @@ export function PublicPortalPage({
         />
       )}
 
-      {/* 1. Location-First Search Dock & Pinned Places */}
-      <section className="public-dock-section">
+      {/* 1. Hybrid Atmospheric Weather-Style PM2.5 Stage (Above-the-fold Priority) */}
+      <PublicAtmosphericHero
+        area={area}
+        areaHeading={areaHeading}
+        isHomePinned={pinned.home?.areaCode === area.areaCode}
+        isWorkPinned={pinned.work?.areaCode === area.areaCode}
+        copiedSummary={copiedSummary}
+        onSavePin={savePin}
+        onCopySummary={() => void handleCopySummary()}
+      />
+
+      {/* 2. Compact Location Search Dock & Pinned Places */}
+      <section className="public-dock-section" aria-label="ค้นหาและสลับพื้นที่">
         <div className="public-location-bar">
           <div className="public-search-wrap" ref={searchWrapRef}>
             <div className="public-pill-search">
@@ -488,65 +503,69 @@ export function PublicPortalPage({
             )}
           </div>
 
-          <button
-            type="button"
-            className="btn btn-primary public-gps-btn"
-            onClick={handleUseGps}
-            disabled={locating}
-          >
-            <Crosshair size={16} className={locating ? 'spin' : ''} />
-            {locating ? 'กำลังระบุตำแหน่ง...' : 'ตำแหน่งของฉัน'}
-          </button>
-        </div>
-
-        <div className="pinned-bar">
-          <button
-            type="button"
-            className={`pinned-chip ${area.level === 'province' ? 'active' : ''}`}
-            onClick={() => void loadArea(null, null)}
-            disabled={refreshing}
-          >
-            ภาพรวมทั้งจังหวัด
-          </button>
-
-          {pinned.home && (
+          <div className="public-dock-actions">
             <button
               type="button"
-              className={`pinned-chip ${area.areaCode === pinned.home.areaCode ? 'active' : ''}`}
-              onClick={() =>
-                void loadArea(
-                  pinned.home!.areaCode,
-                  `พื้นที่ปักหมุด (บ้าน): ${pinned.home!.label}`
-                )
-              }
-              disabled={refreshing}
+              className="btn btn-primary public-gps-btn"
+              onClick={handleUseGps}
+              disabled={locating}
             >
-              <Home size={13} />
-              <span className="truncate" style={{ maxWidth: 200 }}>
-                บ้าน: {pinned.home.label}
-              </span>
+              <Crosshair size={16} className={locating ? 'spin' : ''} />
+              {locating ? 'กำลังระบุ...' : 'ตำแหน่งของฉัน'}
             </button>
-          )}
 
-          {pinned.work && (
             <button
               type="button"
-              className={`pinned-chip ${area.areaCode === pinned.work.areaCode ? 'active' : ''}`}
-              onClick={() =>
-                void loadArea(
-                  pinned.work!.areaCode,
-                  `พื้นที่ปักหมุด (ที่ทำงาน): ${pinned.work!.label}`
-                )
-              }
+              className={`pinned-chip public-province-btn ${area.level === 'province' ? 'active' : ''}`}
+              onClick={() => void loadArea(null, null)}
               disabled={refreshing}
             >
-              <Briefcase size={13} />
-              <span className="truncate" style={{ maxWidth: 200 }}>
-                ที่ทำงาน: {pinned.work.label}
-              </span>
+              ภาพรวมทั้งจังหวัด
             </button>
-          )}
+          </div>
         </div>
+
+        {(pinned.home || pinned.work) && (
+          <div className="pinned-bar">
+            {pinned.home && (
+              <button
+                type="button"
+                className={`pinned-chip ${area.areaCode === pinned.home.areaCode ? 'active' : ''}`}
+                onClick={() =>
+                  void loadArea(
+                    pinned.home!.areaCode,
+                    `พื้นที่ปักหมุด (บ้าน): ${pinned.home!.label}`
+                  )
+                }
+                disabled={refreshing}
+              >
+                <Home size={13} />
+                <span className="truncate" style={{ maxWidth: 200 }}>
+                  บ้าน: {pinned.home.label}
+                </span>
+              </button>
+            )}
+
+            {pinned.work && (
+              <button
+                type="button"
+                className={`pinned-chip ${area.areaCode === pinned.work.areaCode ? 'active' : ''}`}
+                onClick={() =>
+                  void loadArea(
+                    pinned.work!.areaCode,
+                    `พื้นที่ปักหมุด (ที่ทำงาน): ${pinned.work!.label}`
+                  )
+                }
+                disabled={refreshing}
+              >
+                <Briefcase size={13} />
+                <span className="truncate" style={{ maxWidth: 200 }}>
+                  ที่ทำงาน: {pinned.work.label}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
         {statusMessage && (
           <div className="public-status-note" role="status">
@@ -556,18 +575,7 @@ export function PublicPortalPage({
         )}
       </section>
 
-      {/* 1. Hybrid Atmospheric Weather-Style PM2.5 Stage */}
-      <PublicAtmosphericHero
-        area={area}
-        areaHeading={areaHeading}
-        isHomePinned={pinned.home?.areaCode === area.areaCode}
-        isWorkPinned={pinned.work?.areaCode === area.areaCode}
-        copiedSummary={copiedSummary}
-        onSavePin={savePin}
-        onCopySummary={() => void handleCopySummary()}
-      />
-
-      {/* 2. Hourly Forecast Curve & Activity Slot Strip (48h) */}
+      {/* 3. Hourly Forecast Curve & Activity Slot Strip (48h) */}
       {area.forecast ? (
         <PublicHourlyForecast
           currentPm25={area.pm25}
@@ -582,6 +590,9 @@ export function PublicPortalPage({
           }
         />
       )}
+
+      {/* 4. PM2.5 Thresholds & Health Impact Guide */}
+      <PublicAqiGuideStrip currentPm25={area.pm25} />
 
       {/* 3. Care Group Switcher + Public PM2.5 Radar Map Preview */}
       <div className="public-bottom-grid">
@@ -662,44 +673,26 @@ export function PublicPortalPage({
             void loadArea(code, `เลือกดูพื้นที่จากแผนที่: อำเภอ${nameTh}`)
           }
         />
-      </div>
 
-      {/* Mobile Thumb-Zone Action Bar */}
-      <nav className="mobile-thumb-bar" aria-label="ทางลัดตำแหน่งพื้นที่">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={handleUseGps}
-          disabled={locating}
-        >
-          <Crosshair size={15} />
-          GPS ฉัน
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() =>
-            pinned.home
-              ? void loadArea(pinned.home.areaCode, `พื้นที่ปักหมุด (บ้าน): ${pinned.home.label}`)
-              : savePin('home')
-          }
-        >
-          <Home size={15} />
-          {pinned.home ? 'บ้าน' : 'ปักหมุดบ้าน'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() =>
-            pinned.work
-              ? void loadArea(pinned.work.areaCode, `พื้นที่ปักหมุด (ที่ทำงาน): ${pinned.work.label}`)
-              : void loadArea(null, null)
-          }
-        >
-          <Briefcase size={15} />
-          {pinned.work ? 'ที่ทำงาน' : 'ทั้งจังหวัด'}
-        </button>
-      </nav>
+        {onOpenMethodology && (
+          <section className="public-provenance-banner" aria-label="ที่มาข้อมูลและแบบจำลอง">
+            <div className="public-provenance-copy">
+              <strong>ข้อมูลฝุ่นมาจากไหน?</strong>
+              <p className="subtle-meta" style={{ margin: '2px 0 0' }}>
+                ดูแผนผังการทำงานตั้งแต่ดาวเทียม Himawari (AOD) • กรมควบคุมมลพิษ (Air4Thai) • DustBoy • Open-Meteo จนถึงคำแนะนำรายกลุ่ม
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onOpenMethodology}
+            >
+              <BookOpen size={14} />
+              ดูเส้นทางข้อมูล
+            </button>
+          </section>
+        )}
+      </div>
 
       <ConfirmDialog
         open={Boolean(pendingPinOverwrite)}

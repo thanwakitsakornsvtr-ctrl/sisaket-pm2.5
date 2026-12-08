@@ -7,6 +7,7 @@ import {
   classifyPm25Level,
   getSisaketGroundSensors,
 } from '../services/guidanceService.js'
+import { getGroundComparisonSnapshot } from '../services/groundReadingService.js'
 import {
   getCentroid,
   loadSisaketGeo,
@@ -206,7 +207,7 @@ function buildAreaPayload(areaCode: string) {
   const hasGroundSensor = sensors.length > 0
   const trustNote = hasGroundSensor
     ? `พื้นที่นี้มีจุดตรวจวัดภาคพื้นดิน (${sensors.length} จุด) แสดงผลอ้างอิงร่วมกับแบบจำลองดาวเทียม GISTDA`
-    : 'ค่าประมาณการจากดาวเทียม GISTDA (ความสอดคล้อง ~80%) เนื่องจากตำบลนี้ยังไม่มีเครื่องวัดภาคพื้นดิน'
+    : 'ค่าประมาณการจากดาวเทียม GISTDA (ความสอดคล้องอ้างอิงจากโมเดล GISTDA ช่วงฤดูฝุ่น ~80%, คลาดเคลื่อนเฉลี่ยราว 4–5 µg/m³ และอาจต่ำกว่านี้เมื่อมีเมฆมากหรือความชื้นสูง) เนื่องจากตำบลนี้ยังไม่มีเครื่องวัดภาคพื้นดิน'
 
   const { province, districts, subdistricts } = loadSisaketGeo()
   let centroid = { lat: 15.05, lng: 104.33 }
@@ -538,4 +539,154 @@ publicRouter.get('/search', async (req, res) => {
   }
 
   res.json({ results: results.slice(0, 15) })
+})
+
+publicRouter.get('/methodology', async (_req, res) => {
+  const db = getDb()
+  const { province: provGeo } = loadSisaketGeo()
+  const provCentroid = provGeo.features[0]
+    ? getCentroid(provGeo.features[0].geometry)
+    : { lat: 15.05, lng: 104.33 }
+
+  const provinceRow = db
+    .prepare(
+      `SELECT CAST(area_code AS INTEGER) as pv_idn, area_name_th as pv_tn, area_name_en as pv_en, pm25, pm25_avg_24h as pm25Avg24hr, recorded_at as dt
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = 'province' AND area_code = ?
+       ORDER BY recorded_at DESC LIMIT 1`
+    )
+    .get(String(SERVER_ENV.province.code)) as
+    | {
+        pv_idn: number
+        pv_tn: string
+        pv_en: string
+        pm25: number
+        pm25Avg24hr: number
+        dt: string
+      }
+    | undefined
+
+  const amphoes = db
+    .prepare(
+      `SELECT CAST(area_code AS INTEGER) as ap_idn, area_name_th as ap_tn, area_name_en as ap_en, pm25, pm25_avg_24h as pm25Avg24hr, recorded_at as dt
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = 'amphoe' AND recorded_at = (
+         SELECT MAX(recorded_at) FROM pm25_snapshots WHERE source = 'gistda' AND level = 'amphoe'
+       )
+       ORDER BY CAST(area_code AS INTEGER)`
+    )
+    .all() as Array<{
+    ap_idn: number
+    ap_tn: string
+    ap_en: string
+    pm25: number
+    pm25Avg24hr: number
+    dt: string
+  }>
+
+  const tambons = db
+    .prepare(
+      `SELECT CAST(t.area_code AS INTEGER) as tb_idn, t.area_name_th as tb_tn, t.area_name_en as tb_en,
+              CAST(t.parent_code AS INTEGER) as ap_idn,
+              COALESCE(a.area_name_th, '') as ap_tn,
+              COALESCE(a.area_name_en, '') as ap_en,
+              t.pm25, t.pm25_avg_24h as pm25Avg24hr, t.recorded_at as dt
+       FROM pm25_snapshots t
+       LEFT JOIN pm25_snapshots a
+         ON a.source = 'gistda' AND a.level = 'amphoe' AND a.area_code = t.parent_code AND a.recorded_at = t.recorded_at
+       WHERE t.source = 'gistda' AND t.level = 'tambon' AND t.recorded_at = (
+         SELECT MAX(recorded_at) FROM pm25_snapshots WHERE source = 'gistda' AND level = 'tambon'
+       )
+       ORDER BY CAST(t.area_code AS INTEGER)`
+    )
+    .all() as Array<{
+    tb_idn: number
+    tb_tn: string
+    tb_en: string
+    ap_idn: number
+    ap_tn: string
+    ap_en: string
+    pm25: number
+    pm25Avg24hr: number
+    dt: string
+  }>
+
+  if (!provinceRow) {
+    res.status(503).json({ error: 'ยังไม่มีข้อมูลในระบบ กรุณารอสักครู่' })
+    return
+  }
+
+  const windRows = db
+    .prepare(
+      `SELECT amphoe_code, amphoe_name_th, lat, lng, wind_speed_10m, wind_direction_10m, temperature_2m, recorded_at
+       FROM wind_snapshots
+       WHERE recorded_at = (SELECT MAX(recorded_at) FROM wind_snapshots)
+       ORDER BY amphoe_code`
+    )
+    .all() as Array<{
+    amphoe_code: string
+    amphoe_name_th: string
+    lat: number
+    lng: number
+    wind_speed_10m: number
+    wind_direction_10m: number
+    temperature_2m: number | null
+    recorded_at: string
+  }>
+
+  const hotspotCountRow = db
+    .prepare(`SELECT COUNT(*) as cnt FROM hotspot_events`)
+    .get() as { cnt: number }
+
+  const lastCollectorRun = db
+    .prepare(`SELECT notes FROM collector_runs ORDER BY id DESC LIMIT 1`)
+    .get() as { notes?: string } | undefined
+
+  const [groundComparison, forecast] = await Promise.all([
+    getGroundComparisonSnapshot(),
+    fetchOpenMeteoHourly(provCentroid.lat, provCentroid.lng),
+  ])
+
+  const ts = Date.parse(provinceRow.dt)
+  const dataAgeMinutes = Number.isFinite(ts)
+    ? Math.max(0, Math.round((Date.now() - ts) / 60000))
+    : 0
+
+  res.json({
+    source: lastCollectorRun?.notes?.includes('fallback')
+      ? 'snapshot-fallback'
+      : 'live-gistda',
+    fetchedAt: new Date().toISOString(),
+    province: provinceRow,
+    amphoes,
+    tambons,
+    health: {
+      validAmphoes: amphoes.length,
+      validTambons: tambons.length,
+      invalidRecordsSkipped: 0,
+      dataTimestampIso: provinceRow.dt,
+      dataAgeMinutes,
+      isStale: dataAgeMinutes > 120,
+    },
+    groundComparison,
+    openMeteo: forecast
+      ? {
+          latitude: provCentroid.lat,
+          longitude: provCentroid.lng,
+          currentPm25: forecast.currentPm25,
+          currentPm10: null,
+          currentTime: provinceRow.dt,
+          hourly: forecast.hourly,
+          apiUrl: `${SERVER_ENV.openMeteo.airQualityBaseUrl}/air-quality`,
+        }
+      : null,
+    windVectors: windRows,
+    hotspotSummary: {
+      configured: Boolean(SERVER_ENV.nasaFirms.mapKey),
+      source: SERVER_ENV.nasaFirms.source,
+      bbox: SERVER_ENV.nasaFirms.bbox,
+      recentCount: hotspotCountRow.cnt,
+    },
+    guidance: buildPublicGuidance(provinceRow.pm25),
+  })
 })

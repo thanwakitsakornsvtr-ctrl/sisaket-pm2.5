@@ -34,12 +34,14 @@ import {
   fetchOpenMeteoComparison,
   fetchSisaketGroundSensors,
 } from './services/verificationService'
+import { publicRepository } from './services/public/publicRepository'
 import type {
   AgencyDashboardPayload,
   AuthUser,
   GroundSensorSite,
   LocationSelection,
   OpenMeteoComparison,
+  PublicMethodologyPayload,
   SisaketDataset,
   SisaketGeoData,
 } from './types/pm25'
@@ -122,6 +124,10 @@ export function App() {
   const [agencyPartialError, setAgencyPartialError] = useState<string | null>(null)
   const [openMeteo, setOpenMeteo] = useState<OpenMeteoComparison | null>(null)
   const [openMeteoLoading, setOpenMeteoLoading] = useState<boolean>(false)
+  const [publicMethodology, setPublicMethodology] =
+    useState<PublicMethodologyPayload | null>(null)
+  const [publicMethLoading, setPublicMethLoading] = useState<boolean>(false)
+  const [publicMethError, setPublicMethError] = useState<string | null>(null)
 
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
@@ -184,7 +190,7 @@ export function App() {
 
   const handleChangePage = useCallback(
     (page: AppPage) => {
-      if (!authUser && page !== 'public') {
+      if (!authUser && page !== 'public' && page !== 'methodology') {
         setIntendedPage(page)
         setSessionMessage(null)
         setLoginOpen(true)
@@ -212,7 +218,11 @@ export function App() {
   useEffect(() => {
     const onHashChange = () => {
       const parsed = parseHashRoute(window.location.hash)
-      if (!authUserRef.current && parsed.page !== 'public') {
+      if (
+        !authUserRef.current &&
+        parsed.page !== 'public' &&
+        parsed.page !== 'methodology'
+      ) {
         setIntendedPage(parsed.page)
         setLoginOpen(true)
         setActivePage('public')
@@ -334,6 +344,31 @@ export function App() {
     }
   }, [authUser, activePage, focusCentroid.lat, focusCentroid.lng])
 
+  const loadPublicMethodology = useCallback(async (signal?: AbortSignal) => {
+    setPublicMethLoading(true)
+    setPublicMethError(null)
+    try {
+      const data = await publicRepository.methodology(signal)
+      setPublicMethodology(data)
+    } catch (err) {
+      if (isAbortError(err)) return
+      setPublicMethError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถโหลดข้อมูลเส้นทางและแบบจำลองได้'
+      )
+    } finally {
+      setPublicMethLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!authChecked || authUser || activePage !== 'methodology') return
+    const controller = new AbortController()
+    void loadPublicMethodology(controller.signal)
+    return () => controller.abort()
+  }, [authChecked, authUser, activePage, loadPublicMethodology])
+
   const handleLogout = () => {
     setStoredToken(null)
     authUserRef.current = null
@@ -352,7 +387,8 @@ export function App() {
     )
   }
 
-  const isPublicView = !authUser || activePage === 'public'
+  const isPublicView =
+    !authUser || activePage === 'public' || (!authUser && activePage === 'methodology')
 
   const renderWorkspaceContent = () => {
     if (loading && !dataset) {
@@ -446,6 +482,7 @@ export function App() {
           dataset={dataset}
           geoData={geoData}
           groundSensors={groundSensors}
+          groundComparison={agencyData?.groundComparison ?? null}
           windVectors={agencyData?.windVectors ?? []}
           hotspots={agencyData?.hotspots ?? []}
           hotspotConfigured={agencyData?.hotspotConfig.configured ?? false}
@@ -476,6 +513,18 @@ export function App() {
         dataset={dataset}
         groundSensors={groundSensors}
         groundSource={groundSource}
+        groundComparison={agencyData?.groundComparison ?? null}
+        openMeteo={openMeteo}
+        openMeteoLoading={openMeteoLoading}
+        windVectors={agencyData?.windVectors ?? []}
+        hotspotSummary={{
+          configured: agencyData?.hotspotConfig.configured ?? false,
+          source: agencyData?.hotspotConfig.source ?? 'VIIRS_SNPP_NRT',
+          bbox: agencyData?.hotspotConfig.bbox ?? '103.8,14.2,105.1,15.6',
+          recentCount: agencyData?.hotspots.length ?? 0,
+        }}
+        userRole={authUser?.role ?? null}
+        onNavigate={handleChangePage}
       />
     )
   }
@@ -486,6 +535,8 @@ export function App() {
         <div className="app-shell">
           <PublicHeader
             authUser={authUser}
+            activePage={activePage}
+            onNavigate={handleChangePage}
             theme={theme}
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             onOpenLogin={() => {
@@ -495,15 +546,64 @@ export function App() {
             onEnterWorkspace={() => handleChangePage('overview')}
           />
 
-          <PublicPortalPage
-            initialAreaCode={publicAreaCode}
-            onAreaCodeChange={(code) => {
-              setPublicAreaCode(code)
-              if (activePage === 'public') {
-                syncHashParams('public', { area: code })
+          {activePage === 'methodology' ? (
+            <Suspense
+              fallback={
+                <LoadingSkeleton
+                  variant="workspace"
+                  message="กำลังโหลดแผนผังเส้นทางข้อมูล..."
+                />
               }
-            }}
-          />
+            >
+              {publicMethLoading && !publicMethodology ? (
+                <LoadingSkeleton
+                  variant="workspace"
+                  message="กำลังโหลดข้อมูลจากดาวเทียม กรมควบคุมมลพิษ และ Open-Meteo..."
+                />
+              ) : publicMethError && !publicMethodology ? (
+                <main className="page-container page-container-narrow">
+                  <ErrorState
+                    message={publicMethError}
+                    onRetry={() => void loadPublicMethodology()}
+                    onBack={() => handleChangePage('public')}
+                    backLabel="กลับหน้าหลักประชาชน"
+                  />
+                </main>
+              ) : publicMethodology ? (
+                <MethodologyPage
+                  dataset={{
+                    source: publicMethodology.source,
+                    fetchedAt: publicMethodology.fetchedAt,
+                    province: publicMethodology.province,
+                    amphoes: publicMethodology.amphoes,
+                    tambons: publicMethodology.tambons,
+                    health: publicMethodology.health,
+                  }}
+                  groundSensors={[]}
+                  groundComparison={publicMethodology.groundComparison}
+                  openMeteo={publicMethodology.openMeteo}
+                  openMeteoLoading={false}
+                  windVectors={publicMethodology.windVectors}
+                  hotspotSummary={publicMethodology.hotspotSummary}
+                  guidanceOverride={publicMethodology.guidance.groups}
+                  userRole={null}
+                  onNavigate={handleChangePage}
+                  onRefreshPublic={() => void loadPublicMethodology()}
+                />
+              ) : null}
+            </Suspense>
+          ) : (
+            <PublicPortalPage
+              initialAreaCode={publicAreaCode}
+              onAreaCodeChange={(code) => {
+                setPublicAreaCode(code)
+                if (activePage === 'public') {
+                  syncHashParams('public', { area: code })
+                }
+              }}
+              onOpenMethodology={() => handleChangePage('methodology')}
+            />
+          )}
         </div>
       ) : (
         <div className={`workspace-shell ${activePage === 'map' ? 'app-shell-map' : ''}`}>

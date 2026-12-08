@@ -16,16 +16,16 @@ export interface GroundSensorMeta {
 }
 
 const AIR4THAI_REF: GroundSensorMeta = {
-  id: 'air4thai-sisaket-met',
+  id: 'air4thai-112t',
   network: 'Air4Thai',
-  nameTh: 'สถานีตรวจวัดคุณภาพอากาศ กรมควบคุมมลพิษ (สถานีอุตุนิยมวิทยาศรีสะเกษ)',
-  lat: 15.1194,
-  lng: 104.3315,
+  nameTh: 'สถานีตรวจวัดคุณภาพอากาศ กรมควบคุมมลพิษ (สถานีอุตุนิยมวิทยาศรีสะเกษ 112t)',
+  lat: 15.087087,
+  lng: 104.326787,
   active: true,
   amphoeCode: 3301,
   amphoeNameTh: 'เมืองศรีสะเกษ',
-  tambonCode: 330101,
-  tambonNameTh: 'เมืองเหนือ',
+  tambonCode: 330106,
+  tambonNameTh: 'หนองครก',
 }
 
 let cachedSensors: GroundSensorMeta[] | null = null

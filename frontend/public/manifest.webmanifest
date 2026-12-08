@@ -1,0 +1,33 @@
+{
+  "name": "PM2.5 ศรีสะเกษ — ติดตามคุณภาพอากาศ",
+  "short_name": "SSK PM2.5",
+  "description": "ระบบติดตาม ตรวจสอบความถูกต้อง และจำลองสถานการณ์ค่าฝุ่นละออง PM2.5 จังหวัดศรีสะเกษ",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "lang": "th",
+  "dir": "ltr",
+  "background_color": "#f4f6f9",
+  "theme_color": "#0369a1",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

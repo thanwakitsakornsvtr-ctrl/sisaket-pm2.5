@@ -26,6 +26,7 @@
   /* 4. Single Primary Accent (10% Quota) */
   --accent-primary: #0369a1;
   --accent-hover: #075985;
+  --accent-text: #0369a1;
   --accent-subtle: #e0f2fe;
   --accent-foreground: #ffffff;
 
@@ -56,12 +57,15 @@
   --space-7: 40px;
   --space-8: 48px;
 
-  /* 7. Geometry (Profile A default: crisp production radii) */
+  /* 7. Unified Geometry Standard */
   --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
   --radius-xl: 16px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-pill: 9999px;
   --radius-full: 9999px;
 
   /* 8. Elevation Scale (Profile A: hairline first, soft shadow for overlays) */
@@ -139,22 +143,23 @@
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #0b111b;
-  --bg-surface: #111927;
-  --bg-inset: #192334;
-  --bg-elevated: #172131;
+  --bg-canvas: #090e17;
+  --bg-surface: #111827;
+  --bg-inset: #1a2436;
+  --bg-elevated: #172133;
 
-  --border-subtle: #243044;
-  --border-strong: #364762;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.28);
 
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
 
-  --accent-primary: #38bdf8;
-  --accent-hover: #7dd3fc;
+  --accent-primary: #0284c7;
+  --accent-hover: #0369a1;
+  --accent-text: #38bdf8;
   --accent-subtle: rgba(56, 189, 248, 0.14);
-  --accent-foreground: #082f49;
+  --accent-foreground: #ffffff;
 
   --status-success: #34d399;
   --status-success-subtle: rgba(52, 211, 153, 0.14);

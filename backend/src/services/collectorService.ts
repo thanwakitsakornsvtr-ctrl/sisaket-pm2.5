@@ -6,6 +6,8 @@ import {
   loadSisaketGeo,
   locatePointInSisaket,
 } from '../utils/geo.js'
+import { getGroundComparisonSnapshot } from './groundReadingService.js'
+import { fetchNasaCsvWithFallback } from './hotspotService.js'
 
 interface GistdaProvinceRow {
   pv_idn: number
@@ -276,14 +278,17 @@ async function collectNasaFirmsHotspots(): Promise<{
   }
 
   const db = getDb()
-  const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${SERVER_ENV.nasaFirms.mapKey}/${SERVER_ENV.nasaFirms.source}/${SERVER_ENV.nasaFirms.bbox}/2`
 
-  const res = await fetch(url, { cache: 'no-store' })
-  if (!res.ok) {
-    return { hotspotRows: 0, statusNote: `hotspots:http_${res.status}` }
+  let csvText = ''
+  let sourceUsed = SERVER_ENV.nasaFirms.source
+  try {
+    const res = await fetchNasaCsvWithFallback(SERVER_ENV.nasaFirms.bbox, 2, 12000)
+    csvText = res.csv
+    sourceUsed = res.sourceUsed
+  } catch (err) {
+    console.warn('NASA FIRMS hotspot collection warning:', err)
+    return { hotspotRows: 0, statusNote: 'hotspots:timeout_or_error' }
   }
-
-  const csvText = await res.text()
   const lines = csvText.trim().split(/\r?\n/)
   if (lines.length < 2) {
     return { hotspotRows: 0, statusNote: 'hotspots:0_in_bbox' }
@@ -341,7 +346,7 @@ async function collectNasaFirmsHotspots(): Promise<{
     throw e
   }
 
-  return { hotspotRows: inserted, statusNote: 'hotspots:ok' }
+  return { hotspotRows: inserted, statusNote: `hotspots:ok(${sourceUsed})` }
 }
 
 function evaluateWatchlistAlerts() {
@@ -394,17 +399,21 @@ export async function runCollectionCycle() {
   const startedAt = new Date().toISOString()
 
   try {
-    const [gistdaRes, meteoRes, hotspotRes] = await Promise.all([
+    const [gistdaRes, meteoRes, hotspotRes, groundRes] = await Promise.all([
       collectGistdaSnapshots(),
       collectOpenMeteoWindAndCams(),
       collectNasaFirmsHotspots(),
+      getGroundComparisonSnapshot(true).catch(() => null),
     ])
 
     evaluateWatchlistAlerts()
 
     const finishedAt = new Date().toISOString()
     const totalPmRows = gistdaRes.rowsInserted + meteoRes.camsRows
-    const notes = `${gistdaRes.note}; ${hotspotRes.statusNote}`
+    const groundNote = groundRes
+      ? `air4thai:${groundRes.air4thai.source}; dustboy:${groundRes.dustboy.liveReadingCount}/${groundRes.dustboy.totalStations}`
+      : 'ground:skipped'
+    const notes = `${gistdaRes.note}; ${hotspotRes.statusNote}; ${groundNote}`
 
     db.prepare(
       `INSERT INTO collector_runs (started_at, finished_at, status, pm25_rows, wind_rows, hotspot_rows, notes)

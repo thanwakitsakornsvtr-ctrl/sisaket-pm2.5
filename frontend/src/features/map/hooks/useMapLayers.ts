@@ -3,9 +3,11 @@ import L from 'leaflet'
 import type {
   AmphoePm25,
   GeoFeatureProperties,
+  GroundComparisonPayload,
   GroundSensorSite,
   HotspotEvent,
   LocationSelection,
+  MapSourceMode,
   SisaketGeoData,
   TambonPm25,
   WindVector,
@@ -28,8 +30,10 @@ interface UseMapLayersParams {
   amphoeMap: Map<string, AmphoePm25>
   tambonMap: Map<string, TambonPm25>
   groundSensors: GroundSensorSite[]
+  groundComparison?: GroundComparisonPayload | null
   windVectors: WindVector[]
   hotspots: HotspotEvent[]
+  mapSource: MapSourceMode
   showSensors: boolean
   showWind: boolean
   showHotspots: boolean
@@ -45,8 +49,10 @@ export function useMapLayers({
   amphoeMap,
   tambonMap,
   groundSensors,
+  groundComparison,
   windVectors,
   hotspots,
+  mapSource,
   showSensors,
   showWind,
   showHotspots,
@@ -83,6 +89,12 @@ export function useMapLayers({
     clearLayer(windRef)
     clearLayer(hotspotRef)
 
+    const showChoroplethPm = mapSource === 'all' || mapSource === 'gistda'
+    const renderAir4Thai = mapSource === 'all' ? showSensors : mapSource === 'air4thai'
+    const renderDustBoy = mapSource === 'all' ? showSensors : mapSource === 'dustboy'
+    const renderWind = mapSource === 'all' ? showWind : mapSource === 'open-meteo'
+    const renderHotspots = mapSource === 'all' ? showHotspots : mapSource === 'nasa-firms'
+
     if (effectiveLayer === 'amphoe') {
       const layer = L.geoJSON(geoData.districts, {
         style: (feature) => {
@@ -93,6 +105,16 @@ export function useMapLayers({
             selection.amphoeId !== null && String(selection.amphoeId) === code
           const isDimmed =
             selection.amphoeId !== null && String(selection.amphoeId) !== code
+
+          if (!showChoroplethPm) {
+            return {
+              fillColor: '#94a3b8',
+              fillOpacity: isSelected ? 0.2 : isDimmed ? 0.04 : 0.08,
+              color: isSelected ? '#0f172a' : '#475569',
+              weight: isSelected ? 2.8 : 1.3,
+              opacity: isDimmed ? 0.45 : 0.85,
+            }
+          }
 
           return {
             fillColor: aqi.fillColor,
@@ -131,7 +153,7 @@ export function useMapLayers({
               ;(e.target as L.Path).setStyle({
                 weight: 3,
                 color: '#0f172a',
-                fillOpacity: 0.8,
+                fillOpacity: showChoroplethPm ? 0.8 : 0.22,
               })
             },
             mouseout: () => layer.resetStyle(fLayer),
@@ -160,6 +182,16 @@ export function useMapLayers({
           const inSelectedAmphoe =
             selection.amphoeId === null ||
             String(selection.amphoeId) === distCode
+
+          if (!showChoroplethPm) {
+            return {
+              fillColor: '#94a3b8',
+              fillOpacity: isSelectedTambon ? 0.24 : inSelectedAmphoe ? 0.08 : 0.03,
+              color: isSelectedTambon ? '#0f172a' : '#64748b',
+              weight: isSelectedTambon ? 2.6 : 0.85,
+              opacity: inSelectedAmphoe ? 0.8 : 0.35,
+            }
+          }
 
           return {
             fillColor: aqi.fillColor,
@@ -199,7 +231,7 @@ export function useMapLayers({
               ;(e.target as L.Path).setStyle({
                 weight: 2.5,
                 color: '#0f172a',
-                fillOpacity: 0.85,
+                fillOpacity: showChoroplethPm ? 0.85 : 0.24,
               })
             },
             mouseout: () => tambonLayer.resetStyle(fLayer),
@@ -234,10 +266,17 @@ export function useMapLayers({
 
     provinceLayerRef.current?.bringToFront()
 
-    if (showSensors && groundSensors.length > 0) {
+    if ((renderAir4Thai || renderDustBoy) && groundSensors.length > 0) {
+      const dustboyMap = new Map(
+        (groundComparison?.dustboy?.stations ?? []).map((st) => [st.id, st])
+      )
+      const air4thaiLive = groundComparison?.air4thai
       const markerGroup = L.layerGroup()
       for (const site of groundSensors) {
         const isAir4Thai = site.network === 'Air4Thai'
+        if (isAir4Thai && !renderAir4Thai) continue
+        if (!isAir4Thai && !renderDustBoy) continue
+
         const tbRec = site.tambonCode
           ? tambonMap.get(String(site.tambonCode))
           : undefined
@@ -246,16 +285,45 @@ export function useMapLayers({
           : undefined
         const modeledVal = tbRec?.pm25 ?? apRec?.pm25
 
+        const dbReading = !isAir4Thai ? dustboyMap.get(site.id) : undefined
+        const liveInfo = isAir4Thai
+          ? air4thaiLive
+            ? {
+                pm25: air4thaiLive.pm25,
+                pm10: air4thaiLive.pm10,
+                aqi: air4thaiLive.aqi,
+                recordedAt: air4thaiLive.recordedAt,
+              }
+            : undefined
+          : dbReading
+            ? {
+                pm25: dbReading.pm25,
+                pm10: dbReading.pm10,
+                aqi: dbReading.aqi,
+                recordedAt: dbReading.recordedAt,
+                readingSource: dbReading.readingSource,
+              }
+            : undefined
+
+        const hasLivePm = liveInfo?.pm25 !== null && liveInfo?.pm25 !== undefined
+        const fillColor = isAir4Thai
+          ? '#7c3aed'
+          : mapSource === 'dustboy' && hasLivePm
+            ? getAqiLevel(liveInfo!.pm25!).fillColor
+            : site.active
+              ? '#0f766e'
+              : '#94a3b8'
+
         const marker = L.circleMarker([site.lat, site.lng], {
           pane: 'sensorsPane',
-          radius: isAir4Thai ? 8 : 5.5,
+          radius: isAir4Thai ? (mapSource === 'air4thai' ? 11 : 8) : mapSource === 'dustboy' ? 7 : 5.5,
           color: '#ffffff',
           weight: 2,
-          fillColor: isAir4Thai ? '#7c3aed' : site.active ? '#0f766e' : '#94a3b8',
+          fillColor,
           fillOpacity: 0.95,
         })
 
-        marker.bindTooltip(buildSensorTooltipHtml(site, modeledVal), {
+        marker.bindTooltip(buildSensorTooltipHtml(site, modeledVal, liveInfo), {
           direction: 'top',
           className: 'pm-hover-tooltip',
         })
@@ -271,12 +339,29 @@ export function useMapLayers({
         })
 
         marker.addTo(markerGroup)
+
+        if (mapSource === 'air4thai' && isAir4Thai) {
+          const valText = hasLivePm
+            ? `${liveInfo!.pm25!.toFixed(1)} µg/m³`
+            : 'ไม่มีค่าล่าสุด'
+          const badgeIcon = L.divIcon({
+            className: 'air4thai-pin-label',
+            html: `<div style="background:#5b21b6;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.28);border:1.5px solid #fff;">Air4Thai 112t: ${escapeHtml(valText)}</div>`,
+            iconSize: [160, 24],
+            iconAnchor: [-14, 12],
+          })
+          L.marker([site.lat, site.lng], {
+            icon: badgeIcon,
+            pane: 'sensorsPane',
+            interactive: false,
+          }).addTo(markerGroup)
+        }
       }
       markerGroup.addTo(map)
       sensorsRef.current = markerGroup
     }
 
-    if (showWind && windVectors.length > 0) {
+    if (renderWind && windVectors.length > 0) {
       const windGroup = L.layerGroup()
       for (const w of windVectors) {
         const flowDeg = (w.wind_direction_10m + 180) % 360
@@ -302,7 +387,7 @@ export function useMapLayers({
       windRef.current = windGroup
     }
 
-    if (showHotspots && hotspots.length > 0) {
+    if (renderHotspots && hotspots.length > 0) {
       const hsGroup = L.layerGroup()
       for (const h of hotspots) {
         const hm = L.circleMarker([h.lat, h.lng], {
@@ -331,8 +416,10 @@ export function useMapLayers({
     amphoeMap,
     tambonMap,
     groundSensors,
+    groundComparison,
     windVectors,
     hotspots,
+    mapSource,
     showSensors,
     showWind,
     showHotspots,

@@ -1,6 +1,6 @@
 # Project Map (แผนที่โครงสร้างโปรเจกต์)
 
-> อัปเดตล่าสุด: 2026-12-03
+> อัปเดตล่าสุด: 2026-12-04
 
 ## ภาพรวมโฟลเดอร์หลัก
 - `package.json` (Root Wrapper) — ตัวกลางสั่งรัน/บิลด์/ทดสอบข้าม `frontend/` และ `backend/`
@@ -21,9 +21,12 @@
 | `frontend/src/guards/RequireRole.tsx` | Route & Role Guard แสดงสถานะ `403 Restricted` | `frontend/src/App.tsx` |
 | `frontend/src/utils/urlState.ts` | จัดการ Hash Routing + URL Query Deep-Linking | `frontend/src/App.tsx` |
 | `frontend/src/components/BrandMark.tsx` | โลโก้ Vector SVG ประจำระบบ PM2.5 ศรีสะเกษ | `frontend/src/components/Navbar.tsx` |
+| `frontend/public/manifest.webmanifest` | Web App Manifest (`SSK PM2.5`) และไอคอน Add to Home Screen (`favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`) | `frontend/index.html` |
 | `frontend/src/components/ui/` | Reusable UI Primitives (`StatusBadge`, `PageState`, `SlideOverDrawer`, `ConfirmDialog`, `ErrorBoundary`) | `frontend/src/pages/` |
+| `frontend/src/components/methodology/` | คอมโพเนนต์แผนผัง Data Pipeline (`AodModelDiagram`, `SensorCoverageDrawer`) | `frontend/src/pages/MethodologyPage.tsx` |
 | `frontend/src/features/map/` | Hooks & Sub-components ของแผนที่ GIS (`useLeafletMap`, `useMapLayers`, `mapTooltips`, `MapControlHud`, `MapDetailDrawer`, `MapLegend`) | `frontend/src/pages/MapPage.tsx` |
 | `frontend/tests/` | ชุดทดสอบอัตโนมัติฝั่ง Frontend (`node --test`) | `frontend/package.json` |
 | `backend/src/config/env.ts` | โหลด `.env` จาก Root และชี้ไฟล์ `backend/data/` กับ `frontend/public/` | `.env` |
+| `backend/src/services/groundReadingService.ts` | ดึงค่าสด Air4Thai (112t ผ่าน Let's Encrypt Gen-Y CA) และ DustBoy CMUCCDC | `backend/certs/letsencrypt-gen-y.pem` |
 | `backend/src/routes/` | Express Routers (`auth`, `public`, `agency`, `admin`) | `api-contract/` |
-| `backend/src/db/` | SQLite Schema & Seed Script | `backend/data/sisaket.sqlite` |
+| `backend/src/db/` | SQLite Schema & Seed Script (`pm25_snapshots`, `ground_readings`, `wind_snapshots`, ฯลฯ) | `backend/data/sisaket.sqlite` |

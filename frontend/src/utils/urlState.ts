@@ -56,7 +56,7 @@ export function buildHashRoute(
 }
 
 export function canAccessPage(page: AppPage, user: AuthUser | null): boolean {
-  if (page === 'public') return true
+  if (page === 'public' || page === 'methodology') return true
   if (!user) return false
   if (page === 'admin' || page === 'json') return user.role === 'admin'
   return true
@@ -66,7 +66,9 @@ export function resolveAccessiblePage(
   requested: AppPage,
   user: AuthUser | null
 ): { page: AppPage; restricted: boolean } {
-  if (requested === 'public') return { page: 'public', restricted: false }
+  if (requested === 'public' || requested === 'methodology') {
+    return { page: requested, restricted: false }
+  }
   if (!user) return { page: 'public', restricted: false }
   if ((requested === 'admin' || requested === 'json') && user.role !== 'admin') {
     return { page: requested, restricted: true }

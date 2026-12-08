@@ -137,5 +137,32 @@ function initSchema(db: DatabaseSync) {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(name_th, lat, lng)
     );
+
+    CREATE TABLE IF NOT EXISTS ground_readings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recorded_at TEXT NOT NULL,
+      network TEXT NOT NULL CHECK(network IN ('air4thai', 'dustboy')),
+      station_id TEXT NOT NULL,
+      station_name_th TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      amphoe_code TEXT NOT NULL DEFAULT '',
+      amphoe_name_th TEXT NOT NULL DEFAULT '',
+      tambon_code TEXT NOT NULL DEFAULT '',
+      tambon_name_th TEXT NOT NULL DEFAULT '',
+      pm25 REAL,
+      pm10 REAL,
+      aqi INTEGER,
+      o3 REAL,
+      co REAL,
+      no2 REAL,
+      so2 REAL,
+      raw_status TEXT NOT NULL DEFAULT 'ok',
+      fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(recorded_at, network, station_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ground_readings_lookup
+      ON ground_readings(network, station_id, recorded_at DESC);
   `)
 }

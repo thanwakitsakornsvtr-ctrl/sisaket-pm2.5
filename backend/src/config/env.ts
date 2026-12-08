@@ -56,6 +56,19 @@ export const SERVER_ENV = {
       ROOT_DIR,
       'frontend/public/data/cmuccdc-sisaket-stations.json'
     ),
+    apiKey: getStr('CMUCCDC_API_KEY', ''),
+    openApiBaseUrl: getStr(
+      'CMUCCDC_OPEN_API_BASE_URL',
+      'https://open-api.cmuccdc.org/api/dustboy'
+    ).replace(/\/+$/, ''),
+  },
+  air4thai: {
+    apiUrl: getStr(
+      'AIR4THAI_API_URL',
+      'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php'
+    ),
+    stationId: getStr('AIR4THAI_STATION_ID', '112t'),
+    caPath: path.join(ROOT_DIR, 'backend/certs/letsencrypt-gen-y.pem'),
   },
   openMeteo: {
     airQualityBaseUrl: getStr(
@@ -69,7 +82,7 @@ export const SERVER_ENV = {
   },
   nasaFirms: {
     mapKey: getStr('NASA_FIRMS_MAP_KEY', ''),
-    source: getStr('NASA_FIRMS_SOURCE', 'VIIRS_SNPP_NRT'),
+    source: getStr('NASA_FIRMS_SOURCE', 'VIIRS_NOAA20_NRT'),
     bbox: getStr('NASA_FIRMS_BBOX', '103.8,14.2,105.1,15.6'),
   },
   seed: {

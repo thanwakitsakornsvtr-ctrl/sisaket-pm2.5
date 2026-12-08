@@ -61,9 +61,17 @@ export function buildTambonTooltipHtml(params: {
 
 export function buildSensorTooltipHtml(
   site: GroundSensorSite,
-  modeledVal?: number
+  modeledVal?: number,
+  liveInfo?: {
+    pm25: number | null
+    pm10?: number | null
+    aqi?: number | null
+    recordedAt?: string | null
+    readingSource?: string
+  }
 ): string {
   const isAir4Thai = site.network === 'Air4Thai'
+  const hasLivePm25 = liveInfo?.pm25 !== null && liveInfo?.pm25 !== undefined
   return `<div style="min-width:210px;font-variant-numeric:tabular-nums;">
     <div style="font-size:12px;font-weight:800;color:${isAir4Thai ? '#6d28d9' : '#047857'};margin-bottom:2px;">
       ${isAir4Thai ? 'สถานีมาตรฐาน Air4Thai (คพ.)' : `จุดติดตั้ง DustBoy (${escapeHtml(site.id.replace('dustboy-', '#'))})`}
@@ -72,6 +80,13 @@ export function buildSensorTooltipHtml(
     <div style="font-size:12px;color:#526277;margin-top:2px;">
       ${site.tambonNameTh ? `ต.${escapeHtml(site.tambonNameTh)} ` : ''}${site.amphoeNameTh ? `อ.${escapeHtml(site.amphoeNameTh)}` : ''}
     </div>
+    ${
+      hasLivePm25
+        ? `<div style="font-size:13px;color:#0f172a;font-weight:800;margin-top:4px;">
+             PM2.5 วัดจริง: ${liveInfo!.pm25!.toFixed(1)} µg/m³${liveInfo?.aqi != null ? ` • AQI ${liveInfo.aqi}` : ''}
+           </div>`
+        : ''
+    }
     <div style="font-size:12px;color:#334155;margin-top:3px;">
       พิกัด: ${site.lat.toFixed(4)}, ${site.lng.toFixed(4)}
     </div>

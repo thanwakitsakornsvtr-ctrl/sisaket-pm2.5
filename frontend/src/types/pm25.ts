@@ -2,6 +2,14 @@ export type AdminLevel = 'province' | 'amphoe' | 'tambon'
 
 export type DataSourceType = 'live-gistda' | 'snapshot-fallback'
 
+export type MapSourceMode =
+  | 'all'
+  | 'gistda'
+  | 'air4thai'
+  | 'dustboy'
+  | 'open-meteo'
+  | 'nasa-firms'
+
 export type AqiLevelKey =
   | 'very-good'
   | 'good'
@@ -216,8 +224,10 @@ export interface WindVector {
   recorded_at: string
 }
 
+export type HotspotScope = 'sisaket' | 'thailand' | 'world'
+
 export interface HotspotEvent {
-  id: number
+  id: number | string
   acq_date: string
   acq_time: string
   acq_datetime: string
@@ -230,6 +240,19 @@ export interface HotspotEvent {
   amphoe_name_th: string
   tambon_code: string
   tambon_name_th: string
+}
+
+export interface HotspotsPagePayload {
+  scope: HotspotScope
+  configured: boolean
+  source: string
+  bbox: string
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  fetchedAt: string
+  items: HotspotEvent[]
 }
 
 export interface WatchlistRule {
@@ -258,12 +281,87 @@ export interface AlertLog {
   ack_username: string | null
 }
 
+export interface Air4ThaiLiveReading {
+  stationId: string
+  nameTh: string
+  areaTh: string
+  lat: number
+  lng: number
+  amphoeNameTh: string
+  tambonNameTh: string
+  pm25: number | null
+  pm10: number | null
+  aqi: number | null
+  o3: number | null
+  co: number | null
+  no2: number | null
+  so2: number | null
+  recordedAt: string
+  source: 'live-air4thai' | 'cached-db' | 'unavailable'
+  note?: string
+}
+
+export interface DustBoyStationReading {
+  id: string
+  stationId: string
+  nameTh: string
+  lat: number
+  lng: number
+  active: boolean
+  amphoeCode?: number
+  amphoeNameTh?: string
+  tambonCode?: number
+  tambonNameTh?: string
+  pm25: number | null
+  pm10: number | null
+  aqi: number | null
+  recordedAt: string | null
+  readingSource: 'live-open-api' | 'cached-db' | 'registry-only'
+}
+
+export interface GroundComparisonPayload {
+  fetchedAt: string
+  air4thai: Air4ThaiLiveReading
+  dustboy: {
+    totalStations: number
+    activeStations: number
+    apiKeyConfigured: boolean
+    liveReadingCount: number
+    stations: DustBoyStationReading[]
+  }
+}
+
+export interface PublicMethodologyPayload {
+  source: DataSourceType
+  fetchedAt: string
+  province: ProvincePm25
+  amphoes: AmphoePm25[]
+  tambons: TambonPm25[]
+  health: DataHealthReport
+  groundComparison: GroundComparisonPayload
+  openMeteo: OpenMeteoComparison | null
+  windVectors: WindVector[]
+  hotspotSummary: {
+    configured: boolean
+    source: string
+    bbox: string
+    recentCount: number
+  }
+  guidance: {
+    levelKey: AqiLevelKey
+    labelTh: string
+    color: string
+    groups: PublicGroupAdvice[]
+  }
+}
+
 export interface AgencyDashboardPayload {
   recordedAt: string
   province: ProvincePm25
   amphoes: AmphoePm25[]
   tambons: TambonPm25[]
   groundSensors: GroundSensorSite[]
+  groundComparison?: GroundComparisonPayload | null
   windVectors: WindVector[]
   hotspots: HotspotEvent[]
   hotspotConfig: {

@@ -3,6 +3,7 @@ import type {
   GeoCollection,
   PublicAreaPayload,
   PublicMapSummaryPayload,
+  PublicMethodologyPayload,
   PublicSearchItem,
 } from '../../types/pm25'
 
@@ -11,6 +12,9 @@ let cachedDistrictsGeo: GeoCollection | null = null
 export const publicRepository = {
   overview: (signal?: AbortSignal) =>
     apiRequest<PublicAreaPayload>('/api/public/overview', { signal }),
+
+  methodology: (signal?: AbortSignal) =>
+    apiRequest<PublicMethodologyPayload>('/api/public/methodology', { signal }),
 
   area: (code: string, signal?: AbortSignal) =>
     apiRequest<PublicAreaPayload>(

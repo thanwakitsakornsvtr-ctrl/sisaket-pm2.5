@@ -348,8 +348,7 @@ export function JsonInspectorPage({
 
         <div className="json-area-selectors">
           <select
-            className="filter-select"
-            style={{ width: 'auto', minWidth: '210px', minHeight: '36px', fontSize: '0.84rem' }}
+            className="filter-select json-area-select"
             aria-label="เลือกอำเภอสำหรับดู JSON"
             value={selection.amphoeId ?? ''}
             onChange={(e) =>
@@ -371,8 +370,7 @@ export function JsonInspectorPage({
           </select>
 
           <select
-            className="filter-select"
-            style={{ width: 'auto', minWidth: '210px', minHeight: '36px', fontSize: '0.84rem' }}
+            className="filter-select json-area-select"
             aria-label="เลือกตำบลสำหรับดู JSON"
             value={selection.tambonId ?? ''}
             onChange={(e) => {

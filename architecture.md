@@ -8,8 +8,8 @@
 - **Database / Storage (`backend/data/sisaket.sqlite`):** SQLite (`node:sqlite`) เก็บ Snapshot PM2.5, Wind Vectors, NASA FIRMS Hotspots, Watchlist Rules, Alert Logs, POI Cache และ Users
 
 ## 2. Domain Modules & Boundaries
-- **Public Citizen Domain (`public`):** เข้าถึงได้โดยไม่ต้อง Login; ส่งคำแนะนำสุขภาพตามกลุ่มเสี่ยง, พยากรณ์ 24–48 ชม., และค้นหา/ระบุตำแหน่ง GPS ในจังหวัดศรีสะเกษ ใช้ `publicRepository` เท่านั้น
-- **Agency Operational Domain (`user`, `admin`):** เข้าถึง `OverviewPage`, `MapPage`, `AgencyToolsPage`, `MethodologyPage` ผ่าน Lazy Chunks แยกจากหน้า Public
+- **Public Citizen Domain (`public`):** เข้าถึงได้โดยไม่ต้อง Login; ส่งคำแนะนำสุขภาพตามกลุ่มเสี่ยง, พยากรณ์ 24–48 ชม., ค้นหา/ระบุตำแหน่ง GPS ในจังหวัดศรีสะเกษ และเปิดดูแผนผังที่มาข้อมูล Data Pipeline (`/#/methodology` ผ่าน `GET /api/public/methodology`) ใช้ `publicRepository` เท่านั้น
+- **Agency Operational Domain (`user`, `admin`):** เข้าถึง `OverviewPage`, `MapPage`, `AgencyToolsPage`, และ `MethodologyPage` (โหมด Workspace) ผ่าน Lazy Chunks แยกจากหน้า Public
 - **Admin Governance Domain (`admin` only):** เข้าถึง `AdminPage` และ `JsonInspectorPage` ผ่าน `<RequireRole allowedRoles={['admin']}>` พร้อม Lazy Chunk แยกเฉพาะ Admin
 
 ## 3. Authentication, Authorization & Data Flow

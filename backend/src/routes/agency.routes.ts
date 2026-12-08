@@ -3,12 +3,17 @@ import { SERVER_ENV } from '../config/env.js'
 import { getDb } from '../db/database.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { getSisaketGroundSensors } from '../services/guidanceService.js'
+import { getGroundComparisonSnapshot } from '../services/groundReadingService.js'
+import {
+  getHotspotsByScope,
+  type HotspotScope,
+} from '../services/hotspotService.js'
 
 export const agencyRouter = Router()
 
 agencyRouter.use(requireAuth, requireRole('user', 'admin'))
 
-agencyRouter.get('/dashboard', (_req, res) => {
+agencyRouter.get('/dashboard', async (_req, res) => {
   const db = getDb()
 
   const latestRecordedAtRow = db
@@ -82,12 +87,15 @@ agencyRouter.get('/dashboard', (_req, res) => {
     .prepare(`SELECT COUNT(DISTINCT recorded_at) as hours FROM pm25_snapshots WHERE source = 'gistda'`)
     .get() as { hours: number }
 
+  const groundComparison = await getGroundComparisonSnapshot().catch(() => null)
+
   res.json({
     recordedAt: latestDt,
     province: provinceRow,
     amphoes,
     tambons,
     groundSensors: getSisaketGroundSensors(),
+    groundComparison,
     windVectors,
     hotspots,
     hotspotConfig: {
@@ -153,6 +161,26 @@ agencyRouter.get('/history', (req, res) => {
     daily: gistdaDaily,
     monthly: monthlySummary,
   })
+})
+
+agencyRouter.get('/hotspots', async (req, res) => {
+  const rawScope = String(req.query.scope ?? 'sisaket')
+  const scope: HotspotScope =
+    rawScope === 'thailand' || rawScope === 'world' ? rawScope : 'sisaket'
+  const page = Number(req.query.page ?? 1)
+  const limit = Number(req.query.limit ?? 20)
+
+  try {
+    const payload = await getHotspotsByScope(scope, page, limit)
+    res.json(payload)
+  } catch (err) {
+    res.status(502).json({
+      error:
+        err instanceof Error
+          ? `ไม่สามารถดึงข้อมูลจุดความร้อนจาก NASA FIRMS ได้ (${err.message})`
+          : 'ไม่สามารถดึงข้อมูลจุดความร้อนจาก NASA FIRMS ได้',
+    })
+  }
 })
 
 agencyRouter.get('/watchlist', (_req, res) => {

@@ -229,7 +229,7 @@ export function PublicAtmosphericHero({
                 <strong className="weather-hud-val">
                   {area.hasGroundSensor
                     ? `จุดวัด ${area.groundSensorCount} แห่ง`
-                    : 'ดาวเทียม (~80%)'}
+                    : 'ดาวเทียม (ฤดูฝุ่น ~80%)'}
                 </strong>
               </div>
             </div>

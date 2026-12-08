@@ -1,4 +1,4 @@
-import type { AqiLevelKey } from '../types/pm25'
+import type { AqiLevelKey, PublicGroupAdvice } from '../types/pm25'
 
 export interface AqiLevelInfo {
   key: AqiLevelKey
@@ -83,4 +83,53 @@ export function getAqiLevel(pm25: number): AqiLevelInfo {
   if (pm25 <= 37.5) return AQI_LEVELS[2]
   if (pm25 <= 75.0) return AQI_LEVELS[3]
   return AQI_LEVELS[4]
+}
+
+const CITIZEN_GUIDANCE_BY_LEVEL: Record<AqiLevelKey, PublicGroupAdvice[]> = {
+  'very-good': [
+    { group: 'ประชาชนทั่วไป', action: 'ทำกิจกรรมและออกกำลังกายกลางแจ้งได้ตามปกติ', level: 'safe' },
+    { group: 'เด็กเล็ก', action: 'เล่นและทำกิจกรรมกลางแจ้งได้เต็มที่', level: 'safe' },
+    { group: 'ผู้สูงอายุ', action: 'เดินออกกำลังกายและรับอากาศบริสุทธิ์ได้ตามปกติ', level: 'safe' },
+    { group: 'ผู้ป่วยหอบหืด / โรคหัวใจ', action: 'ทำกิจวัตรได้ปกติ พกยาประจำตัวตามคำแนะนำแพทย์', level: 'safe' },
+    { group: 'ผู้ทำงานกลางแจ้ง / เกษตรกร', action: 'ทำงานกลางแจ้งได้ปกติ ไม่จำเป็นต้องสวมหน้ากากกันฝุ่น', level: 'safe' },
+  ],
+  good: [
+    { group: 'ประชาชนทั่วไป', action: 'ทำกิจกรรมกลางแจ้งได้ปกติ เปิดหน้าต่างระบายอากาศได้', level: 'safe' },
+    { group: 'เด็กเล็ก', action: 'ทำกิจกรรมกลางแจ้งได้ แต่สังเกตอาการไอหากมีลมแรง', level: 'safe' },
+    { group: 'ผู้สูงอายุ', action: 'ออกกำลังกายเบาๆ กลางแจ้งได้ปกติ', level: 'safe' },
+    { group: 'ผู้ป่วยหอบหืด / โรคหัวใจ', action: 'ทำกิจกรรมได้ปกติ หลีกเลี่ยงจุดที่เห็นควันเผาไหม้โดยตรง', level: 'safe' },
+    { group: 'ผู้ทำงานกลางแจ้ง / เกษตรกร', action: 'ทำงานได้ปกติ ดื่มน้ำให้เพียงพอ', level: 'safe' },
+  ],
+  moderate: [
+    { group: 'ประชาชนทั่วไป', action: 'ออกกำลังกายกลางแจ้งได้ แต่หากเริ่มแสบคอให้ลดความหนักลง', level: 'caution' },
+    { group: 'เด็กเล็ก', action: 'ลดระยะเวลาวิ่งเล่นกลางแจ้งช่วงเช้าตรู่ที่ฝุ่นสะสม', level: 'caution' },
+    { group: 'ผู้สูงอายุ', action: 'ควรออกกำลังกายในร่มหรือเลือกช่วงบ่ายที่ลมระบายดี', level: 'caution' },
+    { group: 'ผู้ป่วยหอบหืด / โรคหัวใจ', action: 'ลดเวลาอยู่กลางแจ้ง และสวมหน้ากากป้องกัน PM2.5 เมื่อออกนอกบ้าน', level: 'caution' },
+    { group: 'ผู้ทำงานกลางแจ้ง / เกษตรกร', action: 'สวมหน้ากากอนามัยหรือ N95 หากทำงานต่อเนื่องหลายชั่วโมง', level: 'caution' },
+  ],
+  sensitive: [
+    { group: 'ประชาชนทั่วไป', action: 'ลดกิจกรรมกลางแจ้งที่ใช้แรงมาก สวมหน้ากาก N95 เมื่ออยู่นอกอาคาร', level: 'caution' },
+    { group: 'เด็กเล็ก', action: 'งดกิจกรรมกลางแจ้งหรือเข้าแถวกลางแจ้ง เปลี่ยนมาทำในอาคาร', level: 'alert' },
+    { group: 'ผู้สูงอายุ', action: 'พักผ่อนในอาคาร ปิดประตูหน้าต่างช่วงฝุ่นสูง', level: 'alert' },
+    { group: 'ผู้ป่วยหอบหืด / โรคหัวใจ', action: 'งดออกนอกบ้านโดยไม่จำเป็น เตรียมยาพ่น/ยาฉุกเฉินให้พร้อม', level: 'alert' },
+    { group: 'ผู้ทำงานกลางแจ้ง / เกษตรกร', action: 'สวมหน้ากาก N95 ตลอดเวลาทำงาน และพักในที่ร่มเป็นระยะ', level: 'alert' },
+  ],
+  unhealthy: [
+    { group: 'ประชาชนทั่วไป', action: 'หลีกเลี่ยงกิจกรรมกลางแจ้ง ปิดประตูหน้าต่างให้มิดชิด', level: 'alert' },
+    { group: 'เด็กเล็ก', action: 'ให้อยู่ในอาคารที่มีอากาศสะอาด งดกิจกรรมกลางแจ้งทุกชนิด', level: 'alert' },
+    { group: 'ผู้สูงอายุ', action: 'งดออกจากบ้านเด็ดขาด หากหายใจลำบากให้พบแพทย์ทันที', level: 'alert' },
+    { group: 'ผู้ป่วยหอบหืด / โรคหัวใจ', action: 'อยู่ในห้องปิดที่กรองอากาศได้ เฝ้าระวังอาการแน่นหน้าอก/หอบเหนื่อย', level: 'alert' },
+    { group: 'ผู้ทำงานกลางแจ้ง / เกษตรกร', action: 'หยุดพักงานกลางแจ้งที่เสี่ยงสูง หรือสวม N95 ที่แนบสนิทตลอดเวลา', level: 'alert' },
+  ],
+}
+
+export function buildCitizenGuidance(pm25: number): {
+  level: AqiLevelInfo
+  groups: PublicGroupAdvice[]
+} {
+  const level = getAqiLevel(pm25)
+  return {
+    level,
+    groups: CITIZEN_GUIDANCE_BY_LEVEL[level.key],
+  }
 }

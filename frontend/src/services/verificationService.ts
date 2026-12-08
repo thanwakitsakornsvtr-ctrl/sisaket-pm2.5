@@ -20,18 +20,18 @@ interface RawDustBoyStation {
 // Note: Air4Thai's HTTPS endpoint lacks an intermediate CA in Node/strict TLS stores;
 // we include its verified reference site metadata transparently alongside live CMUCCDC stations.
 const AIR4THAI_SISAKET_REFERENCE: GroundSensorSite = {
-  id: 'air4thai-sisaket-met',
+  id: 'air4thai-112t',
   network: 'Air4Thai',
-  nameTh: 'สถานีตรวจวัดคุณภาพอากาศ กรมควบคุมมลพิษ (สถานีอุตุนิยมวิทยาศรีสะเกษ)',
-  nameEn: 'PCD Reference Station — Sisaket Meteorological Station',
-  lat: 15.1194,
-  lng: 104.3315,
+  nameTh: 'สถานีตรวจวัดคุณภาพอากาศ กรมควบคุมมลพิษ (สถานีอุตุนิยมวิทยาศรีสะเกษ 112t)',
+  nameEn: 'PCD Reference Station — Sisaket Meteorological Center (112t)',
+  lat: 15.087087,
+  lng: 104.326787,
   active: true,
   amphoeCode: 3301,
   amphoeNameTh: 'เมืองศรีสะเกษ',
-  tambonCode: 330101,
-  tambonNameTh: 'เมืองเหนือ',
-  note: 'สถานีมาตรฐานอ้างอิงภาครัฐ 1 แห่งในจังหวัดศรีสะเกษ',
+  tambonCode: 330106,
+  tambonNameTh: 'หนองครก',
+  note: 'สถานีมาตรฐานอ้างอิงภาครัฐ 1 แห่งในจังหวัดศรีสะเกษ (รหัส 112t)',
 }
 
 export async function fetchSisaketGroundSensors(

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   BookOpen,
@@ -32,6 +32,8 @@ export type { AppPage }
 
 interface PublicHeaderProps {
   authUser: AuthUser | null
+  activePage: AppPage
+  onNavigate: (page: AppPage) => void
   theme: 'light' | 'dark'
   onToggleTheme: () => void
   onOpenLogin: () => void
@@ -40,60 +42,209 @@ interface PublicHeaderProps {
 
 export function PublicHeader({
   authUser,
+  activePage,
+  onNavigate,
   theme,
   onToggleTheme,
   onOpenLogin,
   onEnterWorkspace,
 }: PublicHeaderProps) {
-  return (
-    <header className="navbar navbar-public no-print">
-      <div className="navbar-inner navbar-inner-public">
-        <div className="brand-lockup">
-          <BrandMark size={38} />
-          <div className="brand-text-group">
-            <div className="brand-title-row">
-              <h1 className="brand-title">PM2.5 {ENV.province.nameTh}</h1>
-              <span className="brand-region-tag">GISTDA • GIS</span>
-            </div>
-            <p className="brand-subtitle">
-              คุณภาพอากาศวันนี้ • จ.{ENV.province.nameTh}
-            </p>
-          </div>
-        </div>
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-        <div className="nav-actions">
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false)
+    }
+    const mq = window.matchMedia('(min-width: 769px)')
+    const onMediaChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    mq.addEventListener('change', onMediaChange)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      mq.removeEventListener('change', onMediaChange)
+    }
+  }, [mobileMenuOpen])
+
+  const handleMobileNav = (page: AppPage) => {
+    setMobileMenuOpen(false)
+    onNavigate(page)
+  }
+
+  return (
+    <>
+      <header className="navbar navbar-public no-print">
+        <div className="navbar-inner navbar-inner-public">
+          <div className="brand-lockup">
+            <BrandMark size={38} />
+            <div className="brand-text-group">
+              <div className="brand-title-row">
+                <h1 className="brand-title">PM2.5 {ENV.province.nameTh}</h1>
+                <span className="brand-region-tag">GISTDA • GIS</span>
+              </div>
+              <p className="brand-subtitle">
+                คุณภาพอากาศวันนี้ • จ.{ENV.province.nameTh}
+              </p>
+            </div>
+          </div>
+
+          <div className="nav-actions public-desktop-actions">
+            {activePage === 'methodology' && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onNavigate('public')}
+                aria-label="กลับหน้าหลัก"
+                title="กลับหน้าหลัก"
+              >
+                <Home size={14} />
+                <span className="hide-on-xs">กลับหน้าหลัก</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-icon btn-sm"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
+              title={theme === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด'}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
+            {authUser ? (
+              <button
+                type="button"
+                className="btn public-agency-btn btn-sm"
+                onClick={onEnterWorkspace}
+              >
+                <LayoutGrid size={14} />
+                เข้าพื้นที่หน่วยงาน
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn public-agency-btn btn-sm"
+                onClick={onOpenLogin}
+              >
+                <LogIn size={14} />
+                เข้าสู่ระบบหน่วยงาน
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-icon btn-sm public-hamburger-btn"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="public-mobile-drawer"
+            aria-label={mobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
+            onClick={() => setMobileMenuOpen((v) => !v)}
+          >
+            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
+      </header>
+
+      {mobileMenuOpen && (
+        <div
+          className="public-mobile-backdrop no-print"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        id="public-mobile-drawer"
+        className={`public-mobile-drawer no-print ${mobileMenuOpen ? 'open' : ''}`}
+        aria-label="เมนูนำทาง"
+      >
+        <div className="public-mobile-drawer-header">
+          <div className="brand-lockup">
+            <BrandMark size={32} />
+            <div className="brand-text-group">
+              <strong style={{ fontSize: '0.96rem' }}>PM2.5 {ENV.province.nameTh}</strong>
+              <span className="subtle-meta" style={{ fontSize: '0.75rem' }}>
+                เมนูสำหรับประชาชน & หน่วยงาน
+              </span>
+            </div>
+          </div>
           <button
             type="button"
             className="btn btn-icon btn-sm"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
-            title={theme === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด'}
+            aria-label="ปิดเมนู"
+            onClick={() => setMobileMenuOpen(false)}
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            <X size={18} />
+          </button>
+        </div>
+
+        <nav className="public-mobile-drawer-nav">
+          <div className="public-mobile-section-label">หน้าหลักและข้อมูล</div>
+          <button
+            type="button"
+            className={`public-mobile-nav-item ${activePage === 'public' ? 'active' : ''}`}
+            onClick={() => handleMobileNav('public')}
+          >
+            <Home size={17} />
+            <span>คุณภาพอากาศวันนี้</span>
+          </button>
+          <button
+            type="button"
+            className={`public-mobile-nav-item ${activePage === 'methodology' ? 'active' : ''}`}
+            onClick={() => handleMobileNav('methodology')}
+          >
+            <BookOpen size={17} />
+            <span>ที่มาข้อมูล & ความน่าเชื่อถือ</span>
           </button>
 
+          <div className="public-mobile-section-label">การแสดงผล</div>
+          <button
+            type="button"
+            className="public-mobile-nav-item"
+            onClick={onToggleTheme}
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            <span>{theme === 'dark' ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'}</span>
+            <span className="public-mobile-pill">
+              {theme === 'dark' ? 'มืด' : 'สว่าง'}
+            </span>
+          </button>
+        </nav>
+
+        <div className="public-mobile-drawer-footer">
           {authUser ? (
             <button
               type="button"
-              className="btn public-agency-btn btn-sm"
-              onClick={onEnterWorkspace}
+              className="btn btn-primary"
+              style={{ width: '100%' }}
+              onClick={() => {
+                setMobileMenuOpen(false)
+                onEnterWorkspace()
+              }}
             >
-              <LayoutGrid size={14} />
-              เข้าพื้นที่หน่วยงาน
+              <LayoutGrid size={16} />
+              เข้าพื้นที่หน่วยงาน ({authUser.username})
             </button>
           ) : (
             <button
               type="button"
-              className="btn public-agency-btn btn-sm"
-              onClick={onOpenLogin}
+              className="btn btn-primary"
+              style={{ width: '100%' }}
+              onClick={() => {
+                setMobileMenuOpen(false)
+                onOpenLogin()
+              }}
             >
-              <LogIn size={14} />
+              <LogIn size={16} />
               เข้าสู่ระบบหน่วยงาน
             </button>
           )}
         </div>
-      </div>
-    </header>
+      </aside>
+    </>
   )
 }
 

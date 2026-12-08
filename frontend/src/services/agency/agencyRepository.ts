@@ -4,6 +4,8 @@ import type {
   AlertLog,
   AuthUser,
   HistoryPoint,
+  HotspotScope,
+  HotspotsPagePayload,
   WatchlistRule,
 } from '../../types/pm25'
 
@@ -70,6 +72,17 @@ export const agencyRepository = {
       method: 'DELETE',
       withAuth: true,
     }),
+
+  hotspots: (
+    scope: HotspotScope = 'sisaket',
+    page = 1,
+    limit = 20,
+    signal?: AbortSignal
+  ) =>
+    apiRequest<HotspotsPagePayload>(
+      `/api/agency/hotspots?scope=${encodeURIComponent(scope)}&page=${page}&limit=${limit}`,
+      { withAuth: true, signal }
+    ),
 
   ackAlert: (id: number) =>
     apiRequest<{ ok: boolean }>(`/api/agency/alerts/${id}/ack`, {

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { PanelRightOpen } from 'lucide-react'
+import { Flame, Globe, Layers, PanelRightOpen, Radio, Satellite, Wind } from 'lucide-react'
 import { ENV } from '../config/env'
 import { MapControlHud, type BoundaryMode } from '../features/map/components/MapControlHud'
 import { MapDetailDrawer } from '../features/map/components/MapDetailDrawer'
@@ -7,9 +7,11 @@ import { MapLegend } from '../features/map/components/MapLegend'
 import { useLeafletMap } from '../features/map/hooks/useLeafletMap'
 import { useMapLayers } from '../features/map/hooks/useMapLayers'
 import type {
+  GroundComparisonPayload,
   GroundSensorSite,
   HotspotEvent,
   LocationSelection,
+  MapSourceMode,
   OpenMeteoComparison,
   SisaketDataset,
   SisaketGeoData,
@@ -20,6 +22,7 @@ interface MapPageProps {
   dataset: SisaketDataset
   geoData: SisaketGeoData
   groundSensors: GroundSensorSite[]
+  groundComparison?: GroundComparisonPayload | null
   windVectors?: WindVector[]
   hotspots?: HotspotEvent[]
   hotspotConfigured?: boolean
@@ -35,6 +38,7 @@ export function MapPage({
   dataset,
   geoData,
   groundSensors,
+  groundComparison = null,
   windVectors = [],
   hotspots = [],
   hotspotConfigured = false,
@@ -44,6 +48,7 @@ export function MapPage({
   onChangeSelection,
 }: MapPageProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
+  const [mapSource, setMapSource] = useState<MapSourceMode>('all')
   const [boundaryMode, setBoundaryMode] = useState<BoundaryMode>('auto')
   const [showSensors, setShowSensors] = useState<boolean>(true)
   const [showWind, setShowWind] = useState<boolean>(true)
@@ -87,8 +92,10 @@ export function MapPage({
     amphoeMap,
     tambonMap,
     groundSensors,
+    groundComparison,
     windVectors,
     hotspots,
+    mapSource,
     showSensors,
     showWind,
     showHotspots,
@@ -128,8 +135,93 @@ export function MapPage({
       .sort((a, b) => b.pm25 - a.pm25)
   }, [dataset.tambons, selection.amphoeId])
 
+  const air4thaiCount = groundSensors.filter((s) => s.network === 'Air4Thai').length
+  const dustboyCount = groundSensors.filter((s) => s.network === 'DustBoy').length
+  const air4thaiPm25 = groundComparison?.air4thai?.pm25 ?? null
+  const dustboyLiveCount = groundComparison?.dustboy?.liveReadingCount ?? 0
+
+  const sourceTabs: Array<{
+    id: MapSourceMode
+    label: string
+    meta: string
+    icon: typeof Layers
+  }> = [
+    {
+      id: 'all',
+      label: 'รวมทั้งหมด',
+      meta: 'ทุกแหล่งข้อมูล',
+      icon: Layers,
+    },
+    {
+      id: 'gistda',
+      label: 'GISTDA',
+      meta: `${dataset.amphoes.length} อ. / ${dataset.tambons.length} ต.`,
+      icon: Satellite,
+    },
+    {
+      id: 'air4thai',
+      label: 'Air4Thai (คพ.)',
+      meta:
+        air4thaiPm25 !== null
+          ? `${air4thaiPm25.toFixed(1)} µg/m³`
+          : `${air4thaiCount} สถานี`,
+      icon: Radio,
+    },
+    {
+      id: 'dustboy',
+      label: 'DustBoy',
+      meta:
+        dustboyLiveCount > 0
+          ? `${dustboyCount} จุด (สด ${dustboyLiveCount})`
+          : `${dustboyCount} จุด`,
+      icon: Globe,
+    },
+    {
+      id: 'open-meteo',
+      label: 'Open-Meteo',
+      meta:
+        openMeteo?.currentPm25 !== null && openMeteo?.currentPm25 !== undefined
+          ? `ลม ${windVectors.length} อ. • ${openMeteo.currentPm25.toFixed(1)} µg/m³`
+          : `ลม ${windVectors.length} อ.`,
+      icon: Wind,
+    },
+    {
+      id: 'nasa-firms',
+      label: 'NASA FIRMS',
+      meta: hotspotConfigured ? `${hotspots.length} จุดความร้อน` : 'ยังไม่ใส่คีย์',
+      icon: Flame,
+    },
+  ]
+
   return (
     <div className="map-page-wrapper">
+      <div className="map-source-bar" role="tablist" aria-label="เลือกแผนที่ตามแหล่งข้อมูล">
+        <span className="map-source-bar-label">แผนที่ตามแหล่งข้อมูล</span>
+        <div className="map-source-tabs">
+          {sourceTabs.map((tab) => {
+            const Icon = tab.icon
+            const active = mapSource === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                data-source={tab.id}
+                aria-selected={active}
+                className={`map-source-tab ${active ? 'active' : ''}`}
+                onClick={() => setMapSource(tab.id)}
+              >
+                <span className="map-source-tab-icon">
+                  <Icon size={14} />
+                </span>
+                <span className="map-source-tab-title">{tab.label}</span>
+                <span className="map-source-tab-meta">{tab.meta}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       <div className="map-canvas-container">
         <div ref={mapContainerRef} className="map-leaflet-mount" />
 
@@ -160,12 +252,17 @@ export function MapPage({
           onToggleHotspots={setShowHotspots}
           hotspotCount={hotspots.length}
           hotspotConfigured={hotspotConfigured}
+          mapSource={mapSource}
         />
 
         <MapLegend
+          mapSource={mapSource}
           showSensors={showSensors}
           showHotspots={showHotspots}
           hotspotCount={hotspots.length}
+          air4thaiPm25={air4thaiPm25}
+          dustboyLiveCount={dustboyLiveCount}
+          openMeteoPm25={openMeteo?.currentPm25 ?? null}
         />
 
         {showInspector ? (
@@ -185,14 +282,7 @@ export function MapPage({
         ) : (
           <button
             type="button"
-            className="btn"
-            style={{
-              position: 'absolute',
-              top: '12px',
-              right: '12px',
-              zIndex: 800,
-              boxShadow: 'var(--shadow-popover)',
-            }}
+            className="btn map-inspector-toggle-btn"
             onClick={() => setShowInspector(true)}
           >
             <PanelRightOpen size={15} />

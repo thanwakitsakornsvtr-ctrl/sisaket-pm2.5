@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, Layers, Maximize2, SlidersHorizontal, ZoomIn } from 'lucide-react'
-import type { AmphoePm25 } from '../../../types/pm25'
+import type { AmphoePm25, MapSourceMode } from '../../../types/pm25'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 
 export type BoundaryMode = 'auto' | 'amphoe' | 'tambon'
@@ -25,6 +25,7 @@ interface MapControlHudProps {
   onToggleHotspots: (checked: boolean) => void
   hotspotCount: number
   hotspotConfigured: boolean
+  mapSource: MapSourceMode
 }
 
 export function MapControlHud({
@@ -47,6 +48,7 @@ export function MapControlHud({
   onToggleHotspots,
   hotspotCount,
   hotspotConfigured,
+  mapSource,
 }: MapControlHudProps) {
   const [layersOpen, setLayersOpen] = useState(false)
 
@@ -142,19 +144,21 @@ export function MapControlHud({
             <ZoomIn size={13} />
             ดูระดับตำบล
           </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-expanded={layersOpen}
-            onClick={() => setLayersOpen((o) => !o)}
-          >
-            <SlidersHorizontal size={13} />
-            ชั้นข้อมูล ({activeLayerCount})
-            <ChevronDown size={13} />
-          </button>
+          {mapSource === 'all' && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-expanded={layersOpen}
+              onClick={() => setLayersOpen((o) => !o)}
+            >
+              <SlidersHorizontal size={13} />
+              ชั้นข้อมูล ({activeLayerCount})
+              <ChevronDown size={13} />
+            </button>
+          )}
         </div>
 
-        {layersOpen && (
+        {mapSource === 'all' && layersOpen && (
           <div className="map-layer-popover">
             <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', cursor: 'pointer' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>

@@ -2,6 +2,7 @@ import { ChevronRight, Radio, Satellite, X } from 'lucide-react'
 import { TrendSparkline } from '../../../components/TrendSparkline'
 import type {
   AmphoePm25,
+  GistdaForecastPayload,
   GroundSensorSite,
   LocationSelection,
   OpenMeteoComparison,
@@ -18,6 +19,8 @@ interface MapDetailDrawerProps {
   districtTambons: TambonPm25[]
   openMeteo: OpenMeteoComparison | null
   openMeteoLoading: boolean
+  gistdaForecast?: GistdaForecastPayload | null
+  gistdaForecastLoading?: boolean
   selection: LocationSelection
   onChangeSelection: (next: LocationSelection) => void
   onZoomToProvince: () => void
@@ -32,6 +35,8 @@ export function MapDetailDrawer({
   districtTambons,
   openMeteo,
   openMeteoLoading,
+  gistdaForecast = null,
+  gistdaForecastLoading = false,
   selection,
   onChangeSelection,
   onZoomToProvince,
@@ -207,15 +212,19 @@ export function MapDetailDrawer({
           </strong>
         </div>
 
-        {openMeteo && (
+        {gistdaForecast && gistdaForecast.hourly.length >= 2 ? (
           <div style={{ marginTop: '8px' }}>
             <TrendSparkline
-              hourly={openMeteo.hourly}
+              hourly={gistdaForecast.hourly}
               gistdaValue={activeMetric.pm25}
               height={72}
             />
           </div>
-        )}
+        ) : gistdaForecastLoading ? (
+          <div className="subtle-meta" style={{ marginTop: '8px', fontSize: '0.76rem' }}>
+            กำลังโหลดกราฟแนวโน้ม GISTDA...
+          </div>
+        ) : null}
       </div>
 
       {/* Ground Sensors */}

@@ -2,9 +2,12 @@ import type { AuthUser } from '../types/pm25'
 
 export type AppPage =
   | 'public'
+  | 'learn'
   | 'overview'
   | 'map'
   | 'agency'
+  | 'gistda-history'
+  | 'gistda-map-history'
   | 'methodology'
   | 'admin'
   | 'json'
@@ -16,9 +19,12 @@ export interface HashRouteState {
 
 const VALID_PAGES: AppPage[] = [
   'public',
+  'learn',
   'overview',
   'map',
   'agency',
+  'gistda-history',
+  'gistda-map-history',
   'methodology',
   'admin',
   'json',
@@ -56,7 +62,7 @@ export function buildHashRoute(
 }
 
 export function canAccessPage(page: AppPage, user: AuthUser | null): boolean {
-  if (page === 'public' || page === 'methodology') return true
+  if (page === 'public' || page === 'learn' || page === 'methodology') return true
   if (!user) return false
   if (page === 'admin' || page === 'json') return user.role === 'admin'
   return true
@@ -66,7 +72,7 @@ export function resolveAccessiblePage(
   requested: AppPage,
   user: AuthUser | null
 ): { page: AppPage; restricted: boolean } {
-  if (requested === 'public' || requested === 'methodology') {
+  if (requested === 'public' || requested === 'learn' || requested === 'methodology') {
     return { page: requested, restricted: false }
   }
   if (!user) return { page: 'public', restricted: false }

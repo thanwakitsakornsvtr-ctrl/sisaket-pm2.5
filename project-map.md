@@ -1,6 +1,6 @@
 # Project Map (แผนที่โครงสร้างโปรเจกต์)
 
-> อัปเดตล่าสุด: 2026-12-04
+> อัปเดตล่าสุด: 2026-12-10
 
 ## ภาพรวมโฟลเดอร์หลัก
 - `package.json` (Root Wrapper) — ตัวกลางสั่งรัน/บิลด์/ทดสอบข้าม `frontend/` และ `backend/`
@@ -24,9 +24,14 @@
 | `frontend/public/manifest.webmanifest` | Web App Manifest (`SSK PM2.5`) และไอคอน Add to Home Screen (`favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`) | `frontend/index.html` |
 | `frontend/src/components/ui/` | Reusable UI Primitives (`StatusBadge`, `PageState`, `SlideOverDrawer`, `ConfirmDialog`, `ErrorBoundary`) | `frontend/src/pages/` |
 | `frontend/src/components/methodology/` | คอมโพเนนต์แผนผัง Data Pipeline (`AodModelDiagram`, `SensorCoverageDrawer`) | `frontend/src/pages/MethodologyPage.tsx` |
+| `frontend/src/components/agency/GistdaHourlyLineChart.tsx` | กราฟเส้น PM2.5 รายชั่วโมงเฉพาะข้อมูล GISTDA (Interactive Crosshair + Keyboard Nav) | `frontend/src/pages/GistdaHistoryPage.tsx` |
+| `frontend/src/pages/GistdaHistoryPage.tsx` | หน้าประวัติ PM2.5 รายชั่วโมงจาก GISTDA สำหรับบทบาท `user` และ `admin` | `frontend/src/services/agency/agencyRepository.ts` |
+| `frontend/src/features/map/hooks/useGistdaHistoryMapLayers.ts` | Hook จัดการ Overlay สีความหนาแน่นฝุ่น GISTDA รายชั่วโมง (22 อำเภอ / 206 ตำบล) | `frontend/src/pages/GistdaMapHistoryPage.tsx` |
+| `frontend/src/pages/GistdaMapHistoryPage.tsx` | หน้าแผนที่สี Overlay ความหนาแน่นฝุ่น GISTDA เลือกดูรายชั่วโมง + Time-Lapse | `frontend/src/services/agency/agencyRepository.ts` |
 | `frontend/src/features/map/` | Hooks & Sub-components ของแผนที่ GIS (`useLeafletMap`, `useMapLayers`, `mapTooltips`, `MapControlHud`, `MapDetailDrawer`, `MapLegend`) | `frontend/src/pages/MapPage.tsx` |
 | `frontend/tests/` | ชุดทดสอบอัตโนมัติฝั่ง Frontend (`node --test`) | `frontend/package.json` |
 | `backend/src/config/env.ts` | โหลด `.env` จาก Root และชี้ไฟล์ `backend/data/` กับ `frontend/public/` | `.env` |
 | `backend/src/services/groundReadingService.ts` | ดึงค่าสด Air4Thai (112t ผ่าน Let's Encrypt Gen-Y CA) และ DustBoy CMUCCDC | `backend/certs/letsencrypt-gen-y.pem` |
+| `backend/src/services/gistdaForecastService.ts` | ดึงและบันทึกพยากรณ์ 3 ชม. + ย้อนหลัง 24 ชม. ของ GISTDA ลง SQLite (`pm25_forecasts`, `pm25_snapshots`) | `backend/data/sisaket.sqlite` |
 | `backend/src/routes/` | Express Routers (`auth`, `public`, `agency`, `admin`) | `api-contract/` |
 | `backend/src/db/` | SQLite Schema & Seed Script (`pm25_snapshots`, `ground_readings`, `wind_snapshots`, ฯลฯ) | `backend/data/sisaket.sqlite` |

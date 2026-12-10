@@ -8,6 +8,7 @@ import {
   getSisaketGroundSensors,
 } from '../services/guidanceService.js'
 import { getGroundComparisonSnapshot } from '../services/groundReadingService.js'
+import { getGistdaHourlySeries } from '../services/gistdaForecastService.js'
 import {
   getCentroid,
   loadSisaketGeo,
@@ -18,6 +19,8 @@ export const publicRouter = Router()
 
 interface CachedForecastPayload {
   currentPm25: number | null
+  currentPm10: number | null
+  currentTime: string | null
   hourly: Array<{ time: string; pm25: number | null; isForecast: boolean }>
   activityWindows: ReturnType<typeof buildActivityWindows>
 }
@@ -38,7 +41,7 @@ async function fetchOpenMeteoHourly(lat: number, lng: number) {
   const params = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lng),
-    current: 'pm2_5',
+    current: 'pm2_5,pm10',
     hourly: 'pm2_5',
     past_days: '1',
     forecast_days: '2',
@@ -54,7 +57,7 @@ async function fetchOpenMeteoHourly(lat: number, lng: number) {
       })
       if (!res.ok) continue
       const data = (await res.json()) as {
-        current?: { time: string; pm2_5?: number }
+        current?: { time: string; pm2_5?: number; pm10?: number }
         hourly?: { time: string[]; pm2_5: Array<number | null> }
       }
       const nowTime = data.current?.time ?? ''
@@ -69,6 +72,9 @@ async function fetchOpenMeteoHourly(lat: number, lng: number) {
       const payload: CachedForecastPayload = {
         currentPm25:
           typeof data.current?.pm2_5 === 'number' ? data.current.pm2_5 : null,
+        currentPm10:
+          typeof data.current?.pm10 === 'number' ? data.current.pm10 : null,
+        currentTime: nowTime || null,
         hourly,
         activityWindows: buildActivityWindows(
           hourly.filter(
@@ -269,9 +275,9 @@ publicRouter.get('/overview', async (_req, res) => {
     )
     .all()
 
-  const forecast = await fetchOpenMeteoHourly(
-    payload.centroid.lat,
-    payload.centroid.lng
+  const forecast = await getGistdaHourlySeries(
+    payload.level,
+    payload.areaCode
   )
 
   res.json({
@@ -334,9 +340,9 @@ publicRouter.get('/area/:code', async (req, res) => {
     res.status(404).json({ error: 'ไม่พบข้อมูลพื้นที่ที่เลือก' })
     return
   }
-  const forecast = await fetchOpenMeteoHourly(
-    payload.centroid.lat,
-    payload.centroid.lng
+  const forecast = await getGistdaHourlySeries(
+    payload.level,
+    payload.areaCode
   )
   res.json({ ...payload, forecast })
 })
@@ -353,7 +359,7 @@ publicRouter.get('/locate', async (req, res) => {
   if (!matched) {
     const fallback = buildAreaPayload(String(SERVER_ENV.province.code))
     const forecast = fallback
-      ? await fetchOpenMeteoHourly(fallback.centroid.lat, fallback.centroid.lng)
+      ? await getGistdaHourlySeries(fallback.level, fallback.areaCode)
       : null
     res.json({
       insideSisaket: false,
@@ -366,7 +372,7 @@ publicRouter.get('/locate', async (req, res) => {
   const targetCode = matched.subdistrict?.code ?? matched.district.code
   const area = buildAreaPayload(targetCode)
   const forecast = area
-    ? await fetchOpenMeteoHourly(area.centroid.lat, area.centroid.lng)
+    ? await getGistdaHourlySeries(area.level, area.areaCode)
     : null
 
   res.json({
@@ -674,8 +680,8 @@ publicRouter.get('/methodology', async (_req, res) => {
           latitude: provCentroid.lat,
           longitude: provCentroid.lng,
           currentPm25: forecast.currentPm25,
-          currentPm10: null,
-          currentTime: provinceRow.dt,
+          currentPm10: forecast.currentPm10,
+          currentTime: forecast.currentTime ?? provinceRow.dt,
           hourly: forecast.hourly,
           apiUrl: `${SERVER_ENV.openMeteo.airQualityBaseUrl}/air-quality`,
         }

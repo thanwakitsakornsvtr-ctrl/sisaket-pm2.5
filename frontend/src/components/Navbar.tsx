@@ -3,7 +3,9 @@ import {
   Activity,
   BookOpen,
   Code2,
+  GraduationCap,
   Home,
+  Layers,
   LayoutGrid,
   LogIn,
   LogOut,
@@ -15,6 +17,7 @@ import {
   RefreshCw,
   Shield,
   Sun,
+  TrendingUp,
   X,
 } from 'lucide-react'
 import { BrandMark } from './BrandMark'
@@ -56,7 +59,7 @@ export function PublicHeader({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileMenuOpen(false)
     }
-    const mq = window.matchMedia('(min-width: 769px)')
+    const mq = window.matchMedia('(min-width: 961px)')
     const onMediaChange = (e: MediaQueryListEvent) => {
       if (e.matches) setMobileMenuOpen(false)
     }
@@ -91,18 +94,35 @@ export function PublicHeader({
           </div>
 
           <div className="nav-actions public-desktop-actions">
-            {activePage === 'methodology' && (
+            <nav className="public-top-nav" aria-label="เมนูหลักสำหรับประชาชน">
               <button
                 type="button"
-                className="btn btn-sm"
+                className={`public-top-nav-item ${activePage === 'public' ? 'active' : ''}`}
                 onClick={() => onNavigate('public')}
-                aria-label="กลับหน้าหลัก"
-                title="กลับหน้าหลัก"
+                aria-current={activePage === 'public' ? 'page' : undefined}
               >
                 <Home size={14} />
-                <span className="hide-on-xs">กลับหน้าหลัก</span>
+                <span>คุณภาพอากาศ</span>
               </button>
-            )}
+              <button
+                type="button"
+                className={`public-top-nav-item ${activePage === 'learn' ? 'active' : ''}`}
+                onClick={() => onNavigate('learn')}
+                aria-current={activePage === 'learn' ? 'page' : undefined}
+              >
+                <GraduationCap size={14} />
+                <span>เข้าใจค่าฝุ่น &amp; ลม</span>
+              </button>
+              <button
+                type="button"
+                className={`public-top-nav-item ${activePage === 'methodology' ? 'active' : ''}`}
+                onClick={() => onNavigate('methodology')}
+                aria-current={activePage === 'methodology' ? 'page' : undefined}
+              >
+                <BookOpen size={14} />
+                <span>ที่มาของข้อมูล</span>
+              </button>
+            </nav>
 
             <button
               type="button"
@@ -193,6 +213,14 @@ export function PublicHeader({
           </button>
           <button
             type="button"
+            className={`public-mobile-nav-item ${activePage === 'learn' ? 'active' : ''}`}
+            onClick={() => handleMobileNav('learn')}
+          >
+            <GraduationCap size={17} />
+            <span>เข้าใจค่าฝุ่น &amp; ลม</span>
+          </button>
+          <button
+            type="button"
             className={`public-mobile-nav-item ${activePage === 'methodology' ? 'active' : ''}`}
             onClick={() => handleMobileNav('methodology')}
           >
@@ -269,9 +297,12 @@ interface WorkspaceShellNavProps {
 
 const PAGE_TITLES: Record<AppPage, string> = {
   public: 'มุมมองประชาชน',
+  learn: 'เข้าใจค่าฝุ่น & ลม',
   overview: 'ภาพรวมจังหวัด',
   map: 'แผนที่เชิงพื้นที่ GIS',
   agency: 'ศูนย์เฝ้าระวังหน่วยงาน',
+  'gistda-history': 'ประวัติ PM2.5 รายชั่วโมง (GISTDA)',
+  'gistda-map-history': 'แผนที่ความหนาแน่นฝุ่นย้อนหลัง (GISTDA)',
   methodology: 'ที่มาและความน่าเชื่อถือ',
   admin: 'จัดการระบบและบัญชีผู้ใช้',
   json: 'เครื่องมือนักพัฒนา (JSON/API)',
@@ -418,6 +449,28 @@ export function WorkspaceSidebar({
               {activeAlertCount > 0 && (
                 <span className="nav-alert-badge">{activeAlertCount}</span>
               )}
+            </button>
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activePage === 'gistda-history' ? 'active' : ''}`}
+              onClick={() => go('gistda-history')}
+              title="กราฟรายชม. GISTDA"
+            >
+              <span className="sidebar-nav-label">
+                <TrendingUp size={17} />
+                {!desktopCollapsed && <span>กราฟรายชม. GISTDA</span>}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activePage === 'gistda-map-history' ? 'active' : ''}`}
+              onClick={() => go('gistda-map-history')}
+              title="แผนที่สีย้อนหลัง GISTDA"
+            >
+              <span className="sidebar-nav-label">
+                <Layers size={17} />
+                {!desktopCollapsed && <span>แผนที่สีย้อนหลัง GISTDA</span>}
+              </span>
             </button>
             <button
               type="button"

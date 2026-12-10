@@ -51,11 +51,8 @@ export function PublicHourlyForecast({
   )
   const bestWindow = findBestWindow(forecast.activityWindows)
 
-  // Sample upcoming 3-hour forecast slots for horizontal Weather-App strip
-  const upcomingSlots = validPoints
-    .filter((p) => p.isForecast)
-    .filter((_, idx) => idx % 3 === 0)
-    .slice(0, 8)
+  // Show upcoming hourly forecast slots (GISTDA provides up to +3h forecast)
+  const upcomingSlots = validPoints.filter((p) => p.isForecast).slice(0, 8)
 
   const width = 680
   const height = 126
@@ -108,10 +105,10 @@ export function PublicHourlyForecast({
         <div>
           <h3 className="weather-panel-title">
             <Clock size={16} aria-hidden="true" />
-            พยากรณ์ฝุ่นรายชั่วโมง &amp; ช่วงเวลาน่าออกบ้าน (48 ชม.)
+            แนวโน้ม &amp; พยากรณ์ฝุ่นรายชั่วโมง (GISTDA)
           </h3>
           <p className="weather-panel-subtitle">
-            เส้นแนวโน้มแบบจำลอง CAMS เทียบกับจุดตรวจวัด GISTDA ปัจจุบัน
+            ข้อมูลรายชั่วโมงย้อนหลัง 24 ชม. และพยากรณ์ล่วงหน้า 3 ชม. จาก GISTDA (บันทึกในฐานข้อมูล)
           </p>
         </div>
 
@@ -132,7 +129,7 @@ export function PublicHourlyForecast({
             viewBox={`0 0 ${width} ${height}`}
             className="weather-curve-svg"
             role="img"
-            aria-label="กราฟพยากรณ์ฝุ่น PM2.5 ราย 48 ชั่วโมง"
+            aria-label="กราฟแนวโน้มและพยากรณ์ฝุ่น PM2.5 รายชั่วโมง GISTDA"
           >
             <defs>
               <linearGradient id="pmCurveArea" x1="0" y1="0" x2="0" y2="1">
@@ -235,7 +232,7 @@ export function PublicHourlyForecast({
 
       {/* Horizontal Hourly Forecast Strip (Screens 1-3 style) */}
       {upcomingSlots.length > 0 && (
-        <div className="weather-hourly-strip" aria-label="พยากรณ์ราย 3 ชั่วโมงถัดไป">
+        <div className="weather-hourly-strip" aria-label="พยากรณ์รายชั่วโมงถัดไป (GISTDA)">
           <div className="weather-hour-pill active">
             <span className="weather-hour-time">ตอนนี้</span>
             <span

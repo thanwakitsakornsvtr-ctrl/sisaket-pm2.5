@@ -7,6 +7,7 @@ import {
   locatePointInSisaket,
 } from '../utils/geo.js'
 import { getGroundComparisonSnapshot } from './groundReadingService.js'
+import { collectProvinceAndAmphoeGistdaForecasts } from './gistdaForecastService.js'
 import { fetchNasaCsvWithFallback } from './hotspotService.js'
 
 interface GistdaProvinceRow {
@@ -406,14 +407,19 @@ export async function runCollectionCycle() {
       getGroundComparisonSnapshot(true).catch(() => null),
     ])
 
+    const forecastRes = await collectProvinceAndAmphoeGistdaForecasts(
+      gistdaRes.latestRecordedAt
+    ).catch(() => ({ forecastRows: 0, historyBackfilled: 0 }))
+
     evaluateWatchlistAlerts()
 
     const finishedAt = new Date().toISOString()
-    const totalPmRows = gistdaRes.rowsInserted + meteoRes.camsRows
+    const totalPmRows =
+      gistdaRes.rowsInserted + meteoRes.camsRows + forecastRes.historyBackfilled
     const groundNote = groundRes
       ? `air4thai:${groundRes.air4thai.source}; dustboy:${groundRes.dustboy.liveReadingCount}/${groundRes.dustboy.totalStations}`
       : 'ground:skipped'
-    const notes = `${gistdaRes.note}; ${hotspotRes.statusNote}; ${groundNote}`
+    const notes = `${gistdaRes.note}; gistda-pred:${forecastRes.forecastRows}; ${hotspotRes.statusNote}; ${groundNote}`
 
     db.prepare(
       `INSERT INTO collector_runs (started_at, finished_at, status, pm25_rows, wind_rows, hotspot_rows, notes)

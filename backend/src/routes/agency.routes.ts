@@ -4,6 +4,7 @@ import { getDb } from '../db/database.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { getSisaketGroundSensors } from '../services/guidanceService.js'
 import { getGroundComparisonSnapshot } from '../services/groundReadingService.js'
+import { getGistdaHourlySeries } from '../services/gistdaForecastService.js'
 import {
   getHotspotsByScope,
   type HotspotScope,
@@ -161,6 +162,377 @@ agencyRouter.get('/history', (req, res) => {
     daily: gistdaDaily,
     monthly: monthlySummary,
   })
+})
+
+type GistdaHourlyRange = '24h' | '48h' | '7d' | 'all'
+
+function parseIsoHoursAgo(latestIso: string, hoursAgo: number): string {
+  const m = latestIso.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/
+  )
+  if (!m) return ''
+  const ms = Date.UTC(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4]),
+    Number(m[5]),
+    Number(m[6])
+  )
+  return new Date(ms - hoursAgo * 3600 * 1000).toISOString()
+}
+
+agencyRouter.get('/gistda-hourly', (req, res) => {
+  const rawLevel = String(req.query.level ?? 'province')
+  const level: 'province' | 'amphoe' | 'tambon' =
+    rawLevel === 'amphoe' || rawLevel === 'tambon' ? rawLevel : 'province'
+
+  const rawRange = String(req.query.range ?? '48h')
+  const range: GistdaHourlyRange =
+    rawRange === '24h' || rawRange === '7d' || rawRange === 'all'
+      ? rawRange
+      : '48h'
+
+  const defaultCode = String(SERVER_ENV.province.code)
+  const requestedCode = String(req.query.areaCode ?? defaultCode).trim()
+  const areaCode =
+    level === 'province' ? defaultCode : requestedCode || defaultCode
+
+  const db = getDb()
+
+  const latestRow = db
+    .prepare(
+      `SELECT MAX(recorded_at) as max_dt, MIN(recorded_at) as min_dt, MAX(area_name_th) as area_name_th
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = ? AND area_code = ?`
+    )
+    .get(level, areaCode) as
+    | { max_dt: string | null; min_dt: string | null; area_name_th: string | null }
+    | undefined
+
+  const latestRecordedAt = latestRow?.max_dt ?? null
+  if (!latestRecordedAt) {
+    res.json({
+      source: 'gistda',
+      level,
+      areaCode,
+      areaNameTh: '',
+      range,
+      latestRecordedAt: null,
+      earliestRecordedAt: null,
+      summary: {
+        count: 0,
+        latestPm25: null,
+        latestAvg24h: null,
+        minPm25: null,
+        minAt: null,
+        maxPm25: null,
+        maxAt: null,
+        avgPm25: null,
+        exceedCount: 0,
+      },
+      points: [],
+    })
+    return
+  }
+
+  const hoursWindow =
+    range === '24h' ? 24 : range === '48h' ? 48 : range === '7d' ? 168 : null
+  const cutoffIso =
+    hoursWindow !== null ? parseIsoHoursAgo(latestRecordedAt, hoursWindow) : ''
+
+  const points = (
+    cutoffIso
+      ? db
+          .prepare(
+            `SELECT recorded_at as recordedAt,
+                    ROUND(pm25, 2) as pm25,
+                    ROUND(pm25_avg_24h, 2) as pm25Avg24h
+             FROM pm25_snapshots
+             WHERE source = 'gistda'
+               AND level = ?
+               AND area_code = ?
+               AND recorded_at >= ?
+             ORDER BY recorded_at ASC`
+          )
+          .all(level, areaCode, cutoffIso)
+      : db
+          .prepare(
+            `SELECT recorded_at as recordedAt,
+                    ROUND(pm25, 2) as pm25,
+                    ROUND(pm25_avg_24h, 2) as pm25Avg24h
+             FROM pm25_snapshots
+             WHERE source = 'gistda'
+               AND level = ?
+               AND area_code = ?
+             ORDER BY recorded_at ASC
+             LIMIT 2160`
+          )
+          .all(level, areaCode)
+  ) as Array<{ recordedAt: string; pm25: number; pm25Avg24h: number }>
+
+  let minPoint = points[0] ?? null
+  let maxPoint = points[0] ?? null
+  let sum = 0
+  let exceedCount = 0
+
+  for (const pt of points) {
+    sum += pt.pm25
+    if (pt.pm25 > 37.5) exceedCount += 1
+    if (minPoint && pt.pm25 < minPoint.pm25) minPoint = pt
+    if (maxPoint && pt.pm25 > maxPoint.pm25) maxPoint = pt
+  }
+
+  const latestPoint = points[points.length - 1] ?? null
+
+  res.json({
+    source: 'gistda',
+    level,
+    areaCode,
+    areaNameTh: latestRow?.area_name_th ?? '',
+    range,
+    latestRecordedAt,
+    earliestRecordedAt: points[0]?.recordedAt ?? latestRow?.min_dt ?? null,
+    summary: {
+      count: points.length,
+      latestPm25: latestPoint ? latestPoint.pm25 : null,
+      latestAvg24h: latestPoint ? latestPoint.pm25Avg24h : null,
+      minPm25: minPoint ? minPoint.pm25 : null,
+      minAt: minPoint ? minPoint.recordedAt : null,
+      maxPm25: maxPoint ? maxPoint.pm25 : null,
+      maxAt: maxPoint ? maxPoint.recordedAt : null,
+      avgPm25:
+        points.length > 0 ? Math.round((sum / points.length) * 100) / 100 : null,
+      exceedCount,
+    },
+    points,
+  })
+})
+
+agencyRouter.get('/gistda-map-hours', (req, res) => {
+  const rawRange = String(req.query.range ?? '48h')
+  const range: GistdaHourlyRange =
+    rawRange === '24h' || rawRange === '7d' || rawRange === 'all'
+      ? rawRange
+      : '48h'
+
+  const db = getDb()
+  const latestRow = db
+    .prepare(
+      `SELECT MAX(recorded_at) as max_dt
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = 'amphoe'`
+    )
+    .get() as { max_dt: string | null } | undefined
+
+  const latestRecordedAt = latestRow?.max_dt ?? null
+  if (!latestRecordedAt) {
+    res.json({ source: 'gistda', range, hours: [] })
+    return
+  }
+
+  const hoursWindow =
+    range === '24h' ? 24 : range === '48h' ? 48 : range === '7d' ? 168 : null
+  const cutoffIso =
+    hoursWindow !== null ? parseIsoHoursAgo(latestRecordedAt, hoursWindow) : ''
+
+  const pvCode = String(SERVER_ENV.province.code)
+  const rows = (
+    cutoffIso
+      ? db
+          .prepare(
+            `SELECT a.recorded_at as recordedAt,
+                    ROUND(COALESCE(p.pm25, AVG(a.pm25)), 2) as pm25,
+                    ROUND(COALESCE(p.pm25_avg_24h, AVG(a.pm25_avg_24h)), 2) as pm25Avg24h,
+                    COUNT(a.id) as amphoeCount
+             FROM pm25_snapshots a
+             LEFT JOIN pm25_snapshots p
+               ON p.source = 'gistda'
+              AND p.level = 'province'
+              AND p.area_code = ?
+              AND p.recorded_at = a.recorded_at
+             WHERE a.source = 'gistda'
+               AND a.level = 'amphoe'
+               AND a.recorded_at >= ?
+             GROUP BY a.recorded_at
+             ORDER BY a.recorded_at ASC`
+          )
+          .all(pvCode, cutoffIso)
+      : db
+          .prepare(
+            `SELECT a.recorded_at as recordedAt,
+                    ROUND(COALESCE(p.pm25, AVG(a.pm25)), 2) as pm25,
+                    ROUND(COALESCE(p.pm25_avg_24h, AVG(a.pm25_avg_24h)), 2) as pm25Avg24h,
+                    COUNT(a.id) as amphoeCount
+             FROM pm25_snapshots a
+             LEFT JOIN pm25_snapshots p
+               ON p.source = 'gistda'
+              AND p.level = 'province'
+              AND p.area_code = ?
+              AND p.recorded_at = a.recorded_at
+             WHERE a.source = 'gistda'
+               AND a.level = 'amphoe'
+             GROUP BY a.recorded_at
+             ORDER BY a.recorded_at ASC
+             LIMIT 2160`
+          )
+          .all(pvCode)
+  ) as Array<{
+    recordedAt: string
+    pm25: number
+    pm25Avg24h: number
+    amphoeCount: number
+  }>
+
+  res.json({
+    source: 'gistda',
+    range,
+    latestRecordedAt,
+    hours: rows,
+  })
+})
+
+agencyRouter.get('/gistda-map-snapshot', (req, res) => {
+  const db = getDb()
+  const requestedDt = String(req.query.recordedAt ?? '').trim()
+
+  let targetDt = requestedDt
+  if (!targetDt) {
+    const latest = db
+      .prepare(
+        `SELECT MAX(recorded_at) as dt FROM pm25_snapshots WHERE source = 'gistda' AND level = 'amphoe'`
+      )
+      .get() as { dt: string | null }
+    targetDt = latest.dt ?? ''
+  }
+
+  if (!targetDt) {
+    res.status(404).json({ error: 'ยังไม่มีข้อมูลแผนที่รายชั่วโมงของ GISTDA ในฐานข้อมูล' })
+    return
+  }
+
+  const provinceRow = db
+    .prepare(
+      `SELECT CAST(area_code AS INTEGER) as pv_idn, area_name_th as pv_tn, area_name_en as pv_en,
+              pm25, pm25_avg_24h as pm25Avg24hr, recorded_at as dt
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = 'province' AND area_code = ? AND recorded_at = ?
+       LIMIT 1`
+    )
+    .get(String(SERVER_ENV.province.code), targetDt)
+
+  const amphoes = db
+    .prepare(
+      `SELECT CAST(area_code AS INTEGER) as ap_idn, area_name_th as ap_tn, area_name_en as ap_en,
+              pm25, pm25_avg_24h as pm25Avg24hr, recorded_at as dt
+       FROM pm25_snapshots
+       WHERE source = 'gistda' AND level = 'amphoe' AND recorded_at = ?
+       ORDER BY CAST(area_code AS INTEGER)`
+    )
+    .all(targetDt) as Array<{
+    ap_idn: number
+    ap_tn: string
+    ap_en: string
+    pm25: number
+    pm25Avg24hr: number
+    dt: string
+  }>
+
+  const tambons = db
+    .prepare(
+      `SELECT CAST(t.area_code AS INTEGER) as tb_idn, t.area_name_th as tb_tn, t.area_name_en as tb_en,
+              CAST(t.parent_code AS INTEGER) as ap_idn,
+              COALESCE(a.area_name_th, '') as ap_tn,
+              COALESCE(a.area_name_en, '') as ap_en,
+              t.pm25, t.pm25_avg_24h as pm25Avg24hr, t.recorded_at as dt
+       FROM pm25_snapshots t
+       LEFT JOIN pm25_snapshots a
+         ON a.source = 'gistda' AND a.level = 'amphoe' AND a.area_code = t.parent_code AND a.recorded_at = t.recorded_at
+       WHERE t.source = 'gistda' AND t.level = 'tambon' AND t.recorded_at = ?
+       ORDER BY CAST(t.area_code AS INTEGER)`
+    )
+    .all(targetDt) as Array<{
+    tb_idn: number
+    tb_tn: string
+    tb_en: string
+    ap_idn: number
+    ap_tn: string
+    ap_en: string
+    pm25: number
+    pm25Avg24hr: number
+    dt: string
+  }>
+
+  if (amphoes.length === 0 && tambons.length === 0) {
+    res.status(404).json({ error: 'ไม่พบข้อมูล GISTDA ในชั่วโมงที่เลือก' })
+    return
+  }
+
+  let minAmphoe = amphoes[0] ?? null
+  let maxAmphoe = amphoes[0] ?? null
+  let sum = 0
+  let exceedAmphoeCount = 0
+  for (const a of amphoes) {
+    sum += a.pm25
+    if (a.pm25 > 37.5) exceedAmphoeCount += 1
+    if (minAmphoe && a.pm25 < minAmphoe.pm25) minAmphoe = a
+    if (maxAmphoe && a.pm25 > maxAmphoe.pm25) maxAmphoe = a
+  }
+
+  let exceedTambonCount = 0
+  for (const t of tambons) {
+    if (t.pm25 > 37.5) exceedTambonCount += 1
+  }
+
+  res.json({
+    source: 'gistda',
+    recordedAt: targetDt,
+    province: provinceRow ?? null,
+    amphoes,
+    tambons,
+    summary: {
+      amphoeCount: amphoes.length,
+      tambonCount: tambons.length,
+      avgPm25:
+        amphoes.length > 0 ? Math.round((sum / amphoes.length) * 100) / 100 : null,
+      minPm25: minAmphoe ? Math.round(minAmphoe.pm25 * 100) / 100 : null,
+      minNameTh: minAmphoe ? minAmphoe.ap_tn : '',
+      maxPm25: maxAmphoe ? Math.round(maxAmphoe.pm25 * 100) / 100 : null,
+      maxNameTh: maxAmphoe ? maxAmphoe.ap_tn : '',
+      exceedAmphoeCount,
+      exceedTambonCount,
+    },
+  })
+})
+
+agencyRouter.get('/gistda-forecast', async (req, res) => {
+  const rawLevel = String(req.query.level ?? 'province')
+  const level: 'province' | 'amphoe' | 'tambon' =
+    rawLevel === 'amphoe' || rawLevel === 'tambon' ? rawLevel : 'province'
+  const defaultCode = String(SERVER_ENV.province.code)
+  const areaCode =
+    level === 'province'
+      ? defaultCode
+      : String(req.query.areaCode ?? defaultCode).trim() || defaultCode
+
+  try {
+    const series = await getGistdaHourlySeries(level, areaCode)
+    res.json({
+      source: series.source,
+      level,
+      areaCode,
+      currentPm25: series.currentPm25,
+      currentTime: series.currentTime,
+      hourly: series.hourly,
+    })
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? `ไม่สามารถโหลดข้อมูลพยากรณ์ GISTDA ได้ (${err.message})`
+          : 'ไม่สามารถโหลดข้อมูลพยากรณ์ GISTDA ได้',
+    })
+  }
 })
 
 agencyRouter.get('/hotspots', async (req, res) => {

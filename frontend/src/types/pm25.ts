@@ -385,6 +385,78 @@ export interface HistoryPoint {
   samples?: number
 }
 
+export type GistdaHourlyRange = '24h' | '48h' | '7d' | 'all'
+
+export interface GistdaHourlyPoint {
+  recordedAt: string
+  pm25: number
+  pm25Avg24h: number
+}
+
+export interface GistdaHourlyPayload {
+  source: 'gistda'
+  level: AdminLevel
+  areaCode: string
+  areaNameTh: string
+  range: GistdaHourlyRange
+  latestRecordedAt: string | null
+  earliestRecordedAt: string | null
+  summary: {
+    count: number
+    latestPm25: number | null
+    latestAvg24h: number | null
+    minPm25: number | null
+    minAt: string | null
+    maxPm25: number | null
+    maxAt: string | null
+    avgPm25: number | null
+    exceedCount: number
+  }
+  points: GistdaHourlyPoint[]
+}
+
+export interface GistdaMapHourOption {
+  recordedAt: string
+  pm25: number
+  pm25Avg24h: number
+  amphoeCount: number
+}
+
+export interface GistdaMapHoursPayload {
+  source: 'gistda'
+  range: GistdaHourlyRange
+  latestRecordedAt: string | null
+  hours: GistdaMapHourOption[]
+}
+
+export interface GistdaMapSnapshotPayload {
+  source: 'gistda'
+  recordedAt: string
+  province: ProvincePm25 | null
+  amphoes: AmphoePm25[]
+  tambons: TambonPm25[]
+  summary: {
+    amphoeCount: number
+    tambonCount: number
+    avgPm25: number | null
+    minPm25: number | null
+    minNameTh: string
+    maxPm25: number | null
+    maxNameTh: string
+    exceedAmphoeCount: number
+    exceedTambonCount: number
+  }
+}
+
+export interface GistdaForecastPayload {
+  source: 'gistda-db'
+  level: AdminLevel
+  areaCode: string
+  currentPm25: number | null
+  currentTime: string | null
+  hourly: OpenMeteoHourlyPoint[]
+}
+
 export interface AdminUserRecord {
   id: number
   username: string

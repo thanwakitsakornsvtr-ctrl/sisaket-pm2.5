@@ -5,7 +5,7 @@
 ## Module Endpoint Index
 | Method | Path | หน้าที่ | Auth / Role |
 | --- | --- | --- | --- |
-| `GET` | `/api/public/overview` | ดึงภาพรวม PM2.5 ทั้งจังหวัด คำแนะนำ 5 กลุ่ม และพยากรณ์ 24–48 ชม. | Public |
+| `GET` | `/api/public/overview` | ดึงภาพรวม PM2.5 ทั้งจังหวัด คำแนะนำ 5 กลุ่ม และแนวโน้ม/พยากรณ์รายชั่วโมง GISTDA จาก SQLite | Public |
 | `GET` | `/api/public/area/:code` | ดึงข้อมูลเฉพาะรหัสอำเภอ (4 หลัก) หรือตำบล (6 หลัก) | Public |
 | `GET` | `/api/public/locate?lat=&lng=` | ระบุพื้นที่ศรีสะเกษจากพิกัด GPS (Point-in-Polygon) | Public |
 | `GET` | `/api/public/search?q=` | ค้นหาตำบล อำเภอ จุดเซนเซอร์ หรือ POI (โรงเรียน/รพ.สต./หมู่บ้าน) | Public |

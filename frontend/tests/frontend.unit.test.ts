@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildCitizenGuidance, getAqiLevel } from '../src/utils/aqi.ts'
+import { buildCitizenGuidance, getAqiLevel, getContinuousPm25Color } from '../src/utils/aqi.ts'
 import {
   buildHashRoute,
   canAccessPage,
@@ -29,6 +29,14 @@ test('urlState parses and builds hash routes with query parameters', () => {
   assert.equal(parsed.page, 'map')
   assert.deepEqual(parsed.params, { amphoe: '3301', tambon: '330101' })
 
+  const gistdaParsed = parseHashRoute('#/gistda-history?level=amphoe&area=3301&range=48h')
+  assert.equal(gistdaParsed.page, 'gistda-history')
+  assert.deepEqual(gistdaParsed.params, { level: 'amphoe', area: '3301', range: '48h' })
+
+  const gistdaMapParsed = parseHashRoute('#/gistda-map-history?range=24h')
+  assert.equal(gistdaMapParsed.page, 'gistda-map-history')
+  assert.deepEqual(gistdaMapParsed.params, { range: '24h' })
+
   const built = buildHashRoute('public', { area: '330101', empty: null })
   assert.equal(built, '#/public?area=330101')
 
@@ -49,7 +57,13 @@ test('Role-isolation guards restrict admin and json inspector to admin role', ()
   assert.equal(canAccessPage('public', null), true)
   assert.equal(canAccessPage('methodology', null), true)
   assert.equal(canAccessPage('map', null), false)
+  assert.equal(canAccessPage('gistda-history', null), false)
+  assert.equal(canAccessPage('gistda-map-history', null), false)
   assert.equal(canAccessPage('map', officer), true)
+  assert.equal(canAccessPage('gistda-history', officer), true)
+  assert.equal(canAccessPage('gistda-map-history', officer), true)
+  assert.equal(canAccessPage('gistda-history', admin), true)
+  assert.equal(canAccessPage('gistda-map-history', admin), true)
   assert.equal(canAccessPage('admin', officer), false)
   assert.equal(canAccessPage('json', officer), false)
   assert.equal(canAccessPage('admin', admin), true)
@@ -114,4 +128,10 @@ test('buildCitizenGuidance adapts advice to morning, afternoon, evening, and nig
   const night = buildCitizenGuidance(55, { hour: 22 })
   assert.equal(night.timeSlot, 'night')
   assert.doesNotMatch(night.groups[1].action, /เข้าแถว|เช้า/)
+})
+
+test('getContinuousPm25Color interpolates smooth RGB density colors', () => {
+  assert.equal(getContinuousPm25Color(0), 'rgb(56, 189, 248)')
+  assert.equal(getContinuousPm25Color(37.5), 'rgb(251, 146, 60)')
+  assert.equal(getContinuousPm25Color(120), 'rgb(153, 27, 27)')
 })

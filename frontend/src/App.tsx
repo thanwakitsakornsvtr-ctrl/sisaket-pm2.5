@@ -36,8 +36,11 @@ import {
 } from './services/verificationService'
 import { publicRepository } from './services/public/publicRepository'
 import type {
+  AdminLevel,
   AgencyDashboardPayload,
   AuthUser,
+  GistdaForecastPayload,
+  GistdaHourlyRange,
   GroundSensorSite,
   LocationSelection,
   OpenMeteoComparison,
@@ -71,12 +74,27 @@ const PublicMethodologyPage = lazy(() =>
     default: m.PublicMethodologyPage,
   }))
 )
+const PublicLearnPage = lazy(() =>
+  import('./pages/PublicLearnPage').then((m) => ({
+    default: m.PublicLearnPage,
+  }))
+)
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 )
 const JsonInspectorPage = lazy(() =>
   import('./pages/JsonInspectorPage').then((m) => ({
     default: m.JsonInspectorPage,
+  }))
+)
+const GistdaHistoryPage = lazy(() =>
+  import('./pages/GistdaHistoryPage').then((m) => ({
+    default: m.GistdaHistoryPage,
+  }))
+)
+const GistdaMapHistoryPage = lazy(() =>
+  import('./pages/GistdaMapHistoryPage').then((m) => ({
+    default: m.GistdaMapHistoryPage,
   }))
 )
 
@@ -107,8 +125,15 @@ export function App() {
   const [intendedPage, setIntendedPage] = useState<AppPage | null>(null)
 
   const [activePage, setActivePage] = useState<AppPage>(initialRoute.page)
+  const activePageRef = useRef<AppPage>(activePage)
+  activePageRef.current = activePage
   const [publicAreaCode, setPublicAreaCode] = useState<string | null>(
     initialRoute.params.area ?? null
+  )
+  const [learnTopic, setLearnTopic] = useState<'pm' | 'wind' | 'daynight'>(
+    initialRoute.params.topic === 'wind' || initialRoute.params.topic === 'daynight'
+      ? initialRoute.params.topic
+      : 'pm'
   )
   const [agencyTab, setAgencyTab] = useState<'alerts' | 'history' | 'hotspots'>(
     (initialRoute.params.tab as 'alerts' | 'history' | 'hotspots') || 'alerts'
@@ -116,6 +141,35 @@ export function App() {
   const [adminTab, setAdminTab] = useState<'users' | 'system'>(
     (initialRoute.params.tab as 'users' | 'system') || 'users'
   )
+  const [gistdaFilter, setGistdaFilter] = useState<{
+    level: AdminLevel
+    area: string
+    range: GistdaHourlyRange
+  }>(() => ({
+    level:
+      initialRoute.params.level === 'amphoe' || initialRoute.params.level === 'tambon'
+        ? initialRoute.params.level
+        : 'province',
+    area: initialRoute.params.area ?? '',
+    range:
+      initialRoute.params.range === '24h' ||
+      initialRoute.params.range === '7d' ||
+      initialRoute.params.range === 'all'
+        ? initialRoute.params.range
+        : '48h',
+  }))
+  const [gistdaMapFilter, setGistdaMapFilter] = useState<{
+    range: GistdaHourlyRange
+    dt: string
+  }>(() => ({
+    range:
+      initialRoute.params.range === '24h' ||
+      initialRoute.params.range === '7d' ||
+      initialRoute.params.range === 'all'
+        ? initialRoute.params.range
+        : '48h',
+    dt: initialRoute.params.dt ?? '',
+  }))
 
   const [dataset, setDataset] = useState<SisaketDataset | null>(null)
   const [geoData, setGeoData] = useState<SisaketGeoData | null>(null)
@@ -129,6 +183,8 @@ export function App() {
   const [agencyPartialError, setAgencyPartialError] = useState<string | null>(null)
   const [openMeteo, setOpenMeteo] = useState<OpenMeteoComparison | null>(null)
   const [openMeteoLoading, setOpenMeteoLoading] = useState<boolean>(false)
+  const [gistdaForecast, setGistdaForecast] = useState<GistdaForecastPayload | null>(null)
+  const [gistdaForecastLoading, setGistdaForecastLoading] = useState<boolean>(false)
   const [publicMethodology, setPublicMethodology] =
     useState<PublicMethodologyPayload | null>(null)
   const [publicMethLoading, setPublicMethLoading] = useState<boolean>(false)
@@ -195,7 +251,7 @@ export function App() {
 
   const handleChangePage = useCallback(
     (page: AppPage) => {
-      if (!authUser && page !== 'public' && page !== 'methodology') {
+      if (!authUser && page !== 'public' && page !== 'learn' && page !== 'methodology') {
         setIntendedPage(page)
         setSessionMessage(null)
         setLoginOpen(true)
@@ -204,6 +260,8 @@ export function App() {
       setActivePage(page)
       if (page === 'public') {
         window.location.hash = buildHashRoute('public', { area: publicAreaCode })
+      } else if (page === 'learn') {
+        window.location.hash = buildHashRoute('learn', { topic: learnTopic })
       } else if (page === 'map' || page === 'overview') {
         window.location.hash = buildHashRoute(page, {
           amphoe: selection.amphoeId,
@@ -211,13 +269,34 @@ export function App() {
         })
       } else if (page === 'agency') {
         window.location.hash = buildHashRoute('agency', { tab: agencyTab })
+      } else if (page === 'gistda-history') {
+        window.location.hash = buildHashRoute('gistda-history', {
+          level: gistdaFilter.level,
+          area: gistdaFilter.area,
+          range: gistdaFilter.range,
+        })
+      } else if (page === 'gistda-map-history') {
+        window.location.hash = buildHashRoute('gistda-map-history', {
+          range: gistdaMapFilter.range,
+          dt: gistdaMapFilter.dt,
+        })
       } else if (page === 'admin') {
         window.location.hash = buildHashRoute('admin', { tab: adminTab })
       } else {
         window.location.hash = buildHashRoute(page)
       }
     },
-    [authUser, publicAreaCode, selection.amphoeId, selection.tambonId, agencyTab, adminTab]
+    [
+      authUser,
+      publicAreaCode,
+      learnTopic,
+      selection.amphoeId,
+      selection.tambonId,
+      agencyTab,
+      gistdaFilter,
+      gistdaMapFilter,
+      adminTab,
+    ]
   )
 
   useEffect(() => {
@@ -226,6 +305,7 @@ export function App() {
       if (
         !authUserRef.current &&
         parsed.page !== 'public' &&
+        parsed.page !== 'learn' &&
         parsed.page !== 'methodology'
       ) {
         setIntendedPage(parsed.page)
@@ -236,12 +316,42 @@ export function App() {
       setActivePage(parsed.page)
       if (parsed.page === 'public') {
         setPublicAreaCode(parsed.params.area ?? null)
+      } else if (parsed.page === 'learn') {
+        const t = parsed.params.topic
+        setLearnTopic(t === 'wind' || t === 'daynight' ? t : 'pm')
       } else if (parsed.page === 'map' || parsed.page === 'overview') {
         setSelection((prev) => ({
           ...prev,
           amphoeId: parsed.params.amphoe ? Number(parsed.params.amphoe) : null,
           tambonId: parsed.params.tambon ? Number(parsed.params.tambon) : null,
         }))
+      } else if (parsed.page === 'gistda-history') {
+        const lv =
+          parsed.params.level === 'amphoe' || parsed.params.level === 'tambon'
+            ? parsed.params.level
+            : 'province'
+        const rg =
+          parsed.params.range === '24h' ||
+          parsed.params.range === '7d' ||
+          parsed.params.range === 'all'
+            ? parsed.params.range
+            : '48h'
+        setGistdaFilter({
+          level: lv,
+          area: parsed.params.area ?? '',
+          range: rg,
+        })
+      } else if (parsed.page === 'gistda-map-history') {
+        const rg =
+          parsed.params.range === '24h' ||
+          parsed.params.range === '7d' ||
+          parsed.params.range === 'all'
+            ? parsed.params.range
+            : '48h'
+        setGistdaMapFilter({
+          range: rg,
+          dt: parsed.params.dt ?? '',
+        })
       }
     }
     window.addEventListener('hashchange', onHashChange)
@@ -249,6 +359,34 @@ export function App() {
   }, [])
 
   // Sync URL query params when selection changes inside logged-in views
+  const handleGistdaFilterChange = useCallback(
+    (next: { level: AdminLevel; area: string; range: GistdaHourlyRange }) => {
+      setGistdaFilter((prev) =>
+        prev.level === next.level &&
+        prev.area === next.area &&
+        prev.range === next.range
+          ? prev
+          : next
+      )
+      if (activePageRef.current === 'gistda-history') {
+        syncHashParams('gistda-history', next)
+      }
+    },
+    []
+  )
+
+  const handleGistdaMapFilterChange = useCallback(
+    (next: { range: GistdaHourlyRange; dt: string }) => {
+      setGistdaMapFilter((prev) =>
+        prev.range === next.range && prev.dt === next.dt ? prev : next
+      )
+      if (activePageRef.current === 'gistda-map-history') {
+        syncHashParams('gistda-map-history', next)
+      }
+    },
+    []
+  )
+
   const handleChangeSelection = useCallback(
     (next: LocationSelection) => {
       setSelection(next)
@@ -349,6 +487,29 @@ export function App() {
     }
   }, [authUser, activePage, focusCentroid.lat, focusCentroid.lng])
 
+  useEffect(() => {
+    if (!authUser || (activePage !== 'overview' && activePage !== 'map')) return
+    const target: { level: AdminLevel; areaCode: string } =
+      activePage === 'map' && selection.tambonId !== null
+        ? { level: 'tambon', areaCode: String(selection.tambonId) }
+        : activePage === 'map' && selection.amphoeId !== null
+          ? { level: 'amphoe', areaCode: String(selection.amphoeId) }
+          : { level: 'province', areaCode: String(ENV.province.code) }
+
+    const controller = new AbortController()
+    setGistdaForecastLoading(true)
+    agencyRepository
+      .gistdaForecast(target, controller.signal)
+      .then((res) => setGistdaForecast(res))
+      .catch((err) => {
+        if (!isAbortError(err)) setGistdaForecast(null)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setGistdaForecastLoading(false)
+      })
+    return () => controller.abort()
+  }, [authUser, activePage, selection.amphoeId, selection.tambonId])
+
   const loadPublicMethodology = useCallback(async (signal?: AbortSignal) => {
     setPublicMethLoading(true)
     setPublicMethError(null)
@@ -393,13 +554,20 @@ export function App() {
   }
 
   const isPublicView =
-    !authUser || activePage === 'public' || (!authUser && activePage === 'methodology')
+    !authUser ||
+    activePage === 'public' ||
+    activePage === 'learn' ||
+    (!authUser && activePage === 'methodology')
 
   const renderWorkspaceContent = () => {
     if (loading && !dataset) {
       return (
         <LoadingSkeleton
-          variant={activePage === 'map' ? 'map' : 'workspace'}
+          variant={
+            activePage === 'map' || activePage === 'gistda-map-history'
+              ? 'map'
+              : 'workspace'
+          }
           message="กำลังโหลดข้อมูลระบบหน่วยงานจังหวัดศรีสะเกษ..."
         />
       )
@@ -465,6 +633,8 @@ export function App() {
           groundSensors={groundSensors}
           openMeteo={openMeteo}
           openMeteoLoading={openMeteoLoading}
+          gistdaForecast={gistdaForecast}
+          gistdaForecastLoading={gistdaForecastLoading}
           selectedAmphoeId={selection.amphoeId}
           onSelectAmphoe={(amphoeId) =>
             handleChangeSelection({ ...selection, amphoeId, tambonId: null })
@@ -493,6 +663,8 @@ export function App() {
           hotspotConfigured={agencyData?.hotspotConfig.configured ?? false}
           openMeteo={openMeteo}
           openMeteoLoading={openMeteoLoading}
+          gistdaForecast={gistdaForecast}
+          gistdaForecastLoading={gistdaForecastLoading}
           selection={selection}
           onChangeSelection={handleChangeSelection}
         />
@@ -508,6 +680,38 @@ export function App() {
           onTabChange={(tab) => {
             setAgencyTab(tab)
             syncHashParams('agency', { tab })
+          }}
+        />
+      )
+    }
+
+    if (activePage === 'gistda-history') {
+      return (
+        <GistdaHistoryPage
+          dataset={dataset}
+          initialLevel={gistdaFilter.level}
+          initialAreaCode={gistdaFilter.area || undefined}
+          initialRange={gistdaFilter.range}
+          onFilterChange={handleGistdaFilterChange}
+        />
+      )
+    }
+
+    if (activePage === 'gistda-map-history') {
+      return (
+        <GistdaMapHistoryPage
+          geoData={geoData}
+          initialRange={gistdaMapFilter.range}
+          initialRecordedAt={gistdaMapFilter.dt || undefined}
+          onFilterChange={handleGistdaMapFilterChange}
+          onOpenLineChart={({ level, area, range }) => {
+            setGistdaFilter({ level, area, range })
+            setActivePage('gistda-history')
+            window.location.hash = buildHashRoute('gistda-history', {
+              level,
+              area,
+              range,
+            })
           }}
         />
       )
@@ -551,7 +755,26 @@ export function App() {
             onEnterWorkspace={() => handleChangePage('overview')}
           />
 
-          {activePage === 'methodology' ? (
+          {activePage === 'learn' ? (
+            <Suspense
+              fallback={
+                <LoadingSkeleton
+                  variant="workspace"
+                  message="กำลังโหลดสื่อการเรียนรู้เรื่องฝุ่น..."
+                />
+              }
+            >
+              <PublicLearnPage
+                initialTopic={learnTopic}
+                onTopicChange={(topic) => {
+                  setLearnTopic(topic)
+                  if (activePage === 'learn') {
+                    syncHashParams('learn', { topic })
+                  }
+                }}
+              />
+            </Suspense>
+          ) : activePage === 'methodology' ? (
             <Suspense
               fallback={
                 <LoadingSkeleton
@@ -577,7 +800,6 @@ export function App() {
               ) : publicMethodology ? (
                 <PublicMethodologyPage
                   data={publicMethodology}
-                  onBackToPublic={() => handleChangePage('public')}
                   onRefresh={() => void loadPublicMethodology()}
                 />
               ) : null}
@@ -596,7 +818,13 @@ export function App() {
           )}
         </div>
       ) : (
-        <div className={`workspace-shell ${activePage === 'map' ? 'app-shell-map' : ''}`}>
+        <div
+          className={`workspace-shell ${
+            activePage === 'map' || activePage === 'gistda-map-history'
+              ? 'app-shell-map'
+              : ''
+          }`}
+        >
           <WorkspaceSidebar
             activePage={activePage}
             onChangePage={handleChangePage}
@@ -635,7 +863,11 @@ export function App() {
             <Suspense
               fallback={
                 <LoadingSkeleton
-                  variant={activePage === 'map' ? 'map' : 'workspace'}
+                  variant={
+                    activePage === 'map' || activePage === 'gistda-map-history'
+                      ? 'map'
+                      : 'workspace'
+                  }
                   message="กำลังเปิดหน้าจอ..."
                 />
               }

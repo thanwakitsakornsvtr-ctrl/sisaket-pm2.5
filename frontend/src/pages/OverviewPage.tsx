@@ -15,6 +15,7 @@ import { TrendSparkline } from '../components/TrendSparkline'
 import { EmptyState } from '../components/ui/PageState'
 import type {
   AmphoePm25,
+  GistdaForecastPayload,
   GroundSensorSite,
   OpenMeteoComparison,
   SisaketDataset,
@@ -26,6 +27,8 @@ interface OverviewPageProps {
   groundSensors: GroundSensorSite[]
   openMeteo: OpenMeteoComparison | null
   openMeteoLoading: boolean
+  gistdaForecast?: GistdaForecastPayload | null
+  gistdaForecastLoading?: boolean
   selectedAmphoeId: number | null
   onSelectAmphoe: (amphoeId: number | null) => void
   onOpenOnMap: (target: { amphoeId: number | null; tambonId: number | null }) => void
@@ -39,6 +42,8 @@ export function OverviewPage({
   groundSensors,
   openMeteo,
   openMeteoLoading,
+  gistdaForecast = null,
+  gistdaForecastLoading = false,
   selectedAmphoeId,
   onSelectAmphoe,
   onOpenOnMap,
@@ -180,8 +185,8 @@ export function OverviewPage({
 
         <div className="simple-card">
           <div className="card-header-row" style={{ marginBottom: '12px' }}>
-            <h2 className="section-title">สอบทานข้ามแบบจำลอง & แนวโน้ม 48 ชม.</h2>
-            <span className="subtle-meta">GISTDA เทียบ Open-Meteo CAMS</span>
+            <h2 className="section-title">สอบทานข้ามแบบจำลอง &amp; พยากรณ์ 3 ชม. (GISTDA)</h2>
+            <span className="subtle-meta">กราฟ GISTDA (SQLite) • เทียบ CAMS</span>
           </div>
 
           <div className="compare-metrics-row">
@@ -211,17 +216,17 @@ export function OverviewPage({
             </div>
           </div>
 
-          {openMeteo ? (
+          {gistdaForecast && gistdaForecast.hourly.length >= 2 ? (
             <TrendSparkline
-              hourly={openMeteo.hourly}
+              hourly={gistdaForecast.hourly}
               gistdaValue={provincePm}
               height={88}
             />
           ) : (
             <div className="subtle-meta" style={{ padding: '16px 0' }}>
-              {openMeteoLoading
-                ? 'กำลังโหลดกราฟแนวโน้มจาก Open-Meteo...'
-                : 'ไม่สามารถเชื่อมต่อ Open-Meteo ได้ในขณะนี้'}
+              {gistdaForecastLoading
+                ? 'กำลังโหลดกราฟแนวโน้มและพยากรณ์จาก GISTDA...'
+                : 'ยังไม่มีข้อมูลอนุกรมเวลาจาก GISTDA เพียงพอ'}
             </div>
           )}
         </div>

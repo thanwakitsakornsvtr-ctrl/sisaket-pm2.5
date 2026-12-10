@@ -164,5 +164,20 @@ function initSchema(db: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS idx_ground_readings_lookup
       ON ground_readings(network, station_id, recorded_at DESC);
+
+    CREATE TABLE IF NOT EXISTS pm25_forecasts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source TEXT NOT NULL DEFAULT 'gistda',
+      level TEXT NOT NULL CHECK(level IN ('province', 'amphoe', 'tambon')),
+      area_code TEXT NOT NULL,
+      issued_at TEXT NOT NULL,
+      target_dt TEXT NOT NULL,
+      pm25 REAL NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(source, level, area_code, target_dt)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_pm25_forecasts_lookup
+      ON pm25_forecasts(source, level, area_code, target_dt ASC);
   `)
 }

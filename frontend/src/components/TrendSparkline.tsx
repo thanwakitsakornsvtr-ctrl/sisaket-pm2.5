@@ -75,7 +75,7 @@ export function TrendSparkline({
         viewBox={`0 0 ${width} ${height}`}
         style={{ width: '100%', height: `${height}px`, display: 'block' }}
         role="img"
-        aria-label="กราฟแนวโน้มพยากรณ์ฝุ่น 48 ชั่วโมง เทียบกับค่าประมาณการ GISTDA ปัจจุบัน"
+        aria-label="กราฟแนวโน้มรายชั่วโมงและพยากรณ์ 3 ชั่วโมงของ GISTDA"
       >
         <line
           x1={nowX}
@@ -155,8 +155,8 @@ export function TrendSparkline({
       >
         <span>{firstLabel}</span>
         <span style={{ display: 'inline-flex', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ color: '#0f766e', fontWeight: 600 }}>— ย้อนหลัง</span>
-          <span style={{ color: '#6366f1', fontWeight: 600 }}>--- พยากรณ์</span>
+          <span style={{ color: '#0f766e', fontWeight: 600 }}>— ย้อนหลัง (GISTDA)</span>
+          <span style={{ color: '#6366f1', fontWeight: 600 }}>--- พยากรณ์ +3 ชม. (GISTDA)</span>
           <span style={{ color: 'var(--accent-primary)', fontWeight: 700 }}>
             ● ล่าสุด (GISTDA)
           </span>

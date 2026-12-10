@@ -1,8 +1,14 @@
 import { apiRequest, fetchBlobWithAuth } from '../client'
 import type {
+  AdminLevel,
   AgencyDashboardPayload,
   AlertLog,
   AuthUser,
+  GistdaForecastPayload,
+  GistdaHourlyPayload,
+  GistdaHourlyRange,
+  GistdaMapHoursPayload,
+  GistdaMapSnapshotPayload,
   HistoryPoint,
   HotspotScope,
   HotspotsPagePayload,
@@ -45,6 +51,42 @@ export const agencyRepository = {
       }>
     }>(
       `/api/agency/history?areaCode=${encodeURIComponent(areaCode)}&range=${range}`,
+      { withAuth: true, signal }
+    ),
+
+  gistdaHourly: (
+    params: {
+      level: AdminLevel
+      areaCode: string
+      range: GistdaHourlyRange
+    },
+    signal?: AbortSignal
+  ) =>
+    apiRequest<GistdaHourlyPayload>(
+      `/api/agency/gistda-hourly?level=${encodeURIComponent(params.level)}&areaCode=${encodeURIComponent(params.areaCode)}&range=${encodeURIComponent(params.range)}`,
+      { withAuth: true, signal }
+    ),
+
+  gistdaMapHours: (range: GistdaHourlyRange, signal?: AbortSignal) =>
+    apiRequest<GistdaMapHoursPayload>(
+      `/api/agency/gistda-map-hours?range=${encodeURIComponent(range)}`,
+      { withAuth: true, signal }
+    ),
+
+  gistdaMapSnapshot: (recordedAt?: string, signal?: AbortSignal) =>
+    apiRequest<GistdaMapSnapshotPayload>(
+      recordedAt
+        ? `/api/agency/gistda-map-snapshot?recordedAt=${encodeURIComponent(recordedAt)}`
+        : '/api/agency/gistda-map-snapshot',
+      { withAuth: true, signal }
+    ),
+
+  gistdaForecast: (
+    params: { level: AdminLevel; areaCode: string },
+    signal?: AbortSignal
+  ) =>
+    apiRequest<GistdaForecastPayload>(
+      `/api/agency/gistda-forecast?level=${encodeURIComponent(params.level)}&areaCode=${encodeURIComponent(params.areaCode)}`,
       { withAuth: true, signal }
     ),
 

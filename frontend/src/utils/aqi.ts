@@ -85,6 +85,33 @@ export function getAqiLevel(pm25: number): AqiLevelInfo {
   return AQI_LEVELS[4]
 }
 
+const DENSITY_STOPS: Array<{ val: number; rgb: [number, number, number] }> = [
+  { val: 0, rgb: [56, 189, 248] },   // 0 µg/m³ - sky blue
+  { val: 15, rgb: [52, 211, 153] },  // 15 - emerald
+  { val: 25, rgb: [250, 204, 21] },  // 25 - amber yellow
+  { val: 37.5, rgb: [251, 146, 60] },// 37.5 - warm orange (matches reference overlay)
+  { val: 60, rgb: [239, 68, 68] },   // 60 - red
+  { val: 90, rgb: [153, 27, 27] },   // 90+ - deep crimson
+]
+
+/** Continuous RGB interpolation for smooth PM2.5 density map overlays. */
+export function getContinuousPm25Color(pm25: number): string {
+  const clamped = Math.max(0, Number.isFinite(pm25) ? pm25 : 0)
+  for (let i = 0; i < DENSITY_STOPS.length - 1; i++) {
+    const a = DENSITY_STOPS[i]
+    const b = DENSITY_STOPS[i + 1]
+    if (clamped <= b.val) {
+      const t = (clamped - a.val) / (b.val - a.val || 1)
+      const r = Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t)
+      const g = Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t)
+      const bl = Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t)
+      return `rgb(${r}, ${g}, ${bl})`
+    }
+  }
+  const last = DENSITY_STOPS[DENSITY_STOPS.length - 1].rgb
+  return `rgb(${last[0]}, ${last[1]}, ${last[2]})`
+}
+
 export type GuidanceTimeSlot = 'morning' | 'afternoon' | 'evening' | 'night'
 
 export function getBangkokHour(date = new Date()): number {

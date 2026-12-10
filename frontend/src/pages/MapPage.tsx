@@ -7,6 +7,7 @@ import { MapLegend } from '../features/map/components/MapLegend'
 import { useLeafletMap } from '../features/map/hooks/useLeafletMap'
 import { useMapLayers } from '../features/map/hooks/useMapLayers'
 import type {
+  GistdaForecastPayload,
   GroundComparisonPayload,
   GroundSensorSite,
   HotspotEvent,
@@ -28,6 +29,8 @@ interface MapPageProps {
   hotspotConfigured?: boolean
   openMeteo: OpenMeteoComparison | null
   openMeteoLoading: boolean
+  gistdaForecast?: GistdaForecastPayload | null
+  gistdaForecastLoading?: boolean
   selection: LocationSelection
   onChangeSelection: (next: LocationSelection) => void
 }
@@ -44,6 +47,8 @@ export function MapPage({
   hotspotConfigured = false,
   openMeteo,
   openMeteoLoading,
+  gistdaForecast = null,
+  gistdaForecastLoading = false,
   selection,
   onChangeSelection,
 }: MapPageProps) {
@@ -274,6 +279,8 @@ export function MapPage({
             districtTambons={districtTambons}
             openMeteo={openMeteo}
             openMeteoLoading={openMeteoLoading}
+            gistdaForecast={gistdaForecast}
+            gistdaForecastLoading={gistdaForecastLoading}
             selection={selection}
             onChangeSelection={onChangeSelection}
             onZoomToProvince={handleZoomToProvince}

@@ -18,6 +18,21 @@ export function getDb(): DatabaseSync {
   return db
 }
 
+export function closeDb() {
+  if (!dbInstance) return
+  try {
+    dbInstance.exec('PRAGMA wal_checkpoint(TRUNCATE);')
+  } catch {
+    // ignore checkpoint errors on shutdown
+  }
+  try {
+    dbInstance.close()
+  } catch {
+    // ignore close errors on shutdown
+  }
+  dbInstance = null
+}
+
 function initSchema(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -179,5 +194,21 @@ function initSchema(db: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS idx_pm25_forecasts_lookup
       ON pm25_forecasts(source, level, area_code, target_dt ASC);
+
+    CREATE TABLE IF NOT EXISTS app_metrics_snapshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recorded_at TEXT NOT NULL,
+      total_requests INTEGER NOT NULL DEFAULT 0,
+      error_requests INTEGER NOT NULL DEFAULT 0,
+      error_rate_pct REAL NOT NULL DEFAULT 0,
+      avg_latency_ms REAL NOT NULL DEFAULT 0,
+      p95_latency_ms REAL NOT NULL DEFAULT 0,
+      event_loop_lag_ms REAL NOT NULL DEFAULT 0,
+      cpu_pct REAL NOT NULL DEFAULT 0,
+      ram_used_pct REAL NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_app_metrics_recorded
+      ON app_metrics_snapshots(recorded_at DESC);
   `)
 }

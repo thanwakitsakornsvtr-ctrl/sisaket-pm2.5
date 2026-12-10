@@ -3,8 +3,12 @@ import {
   AlertTriangle,
   Bell,
   Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Download,
   Flame,
+  Info,
   Plus,
   Printer,
   Trash2,
@@ -28,9 +32,19 @@ import type {
   HistoryPoint,
   HotspotScope,
   HotspotsPagePayload,
+  HotspotTimeWindow,
   WatchlistRule,
 } from '../types/pm25'
 import { getAqiLevel } from '../utils/aqi'
+import {
+  formatHotspotThaiTime,
+  HOTSPOT_CONFIDENCE_LEVELS,
+  HOTSPOT_FRP_LEVELS,
+  HOTSPOT_REALTIME_NOTICE_TH,
+  HOTSPOT_TIME_WINDOWS,
+  interpretHotspotConfidence,
+  interpretHotspotFrp,
+} from '../utils/hotspot'
 
 export type AgencySubTab = 'alerts' | 'history' | 'hotspots'
 
@@ -48,6 +62,9 @@ export function AgencyToolsPage({
   onTabChange,
 }: AgencyToolsPageProps) {
   const [activeTab, setActiveTab] = useState<AgencySubTab>(initialTab)
+  useEffect(() => {
+    setActiveTab(initialTab)
+  }, [initialTab])
   const [rules, setRules] = useState<WatchlistRule[]>([])
   const [alerts, setAlerts] = useState<AlertLog[]>([])
   const [loadingWatchlist, setLoadingWatchlist] = useState(true)
@@ -78,19 +95,32 @@ export function AgencyToolsPage({
   const [formError, setFormError] = useState<string | null>(null)
   const [exporting, setExporting] = useState<boolean>(false)
 
-  // Hotspots scope & pagination (default: sisaket)
+  // Hotspots scope, time window & pagination (default: sisaket)
   const [hotspotScope, setHotspotScope] = useState<HotspotScope>('sisaket')
+  const [hotspotWindow, setHotspotWindow] = useState<HotspotTimeWindow>('all')
   const [hotspotPage, setHotspotPage] = useState<number>(1)
   const [hotspotResult, setHotspotResult] = useState<HotspotsPagePayload | null>(null)
   const [hotspotLoading, setHotspotLoading] = useState<boolean>(false)
   const [hotspotError, setHotspotError] = useState<string | null>(null)
+  const [hotspotGuideOpen, setHotspotGuideOpen] = useState<boolean>(true)
 
   const loadHotspots = useCallback(
-    async (scope: HotspotScope, page: number, signal?: AbortSignal) => {
+    async (
+      scope: HotspotScope,
+      page: number,
+      timeWindow: HotspotTimeWindow,
+      signal?: AbortSignal
+    ) => {
       setHotspotLoading(true)
       setHotspotError(null)
       try {
-        const res = await agencyRepository.hotspots(scope, page, 20, signal)
+        const res = await agencyRepository.hotspots(
+          scope,
+          page,
+          20,
+          signal,
+          timeWindow
+        )
         setHotspotResult(res)
       } catch (err) {
         if (isAbortError(err)) return
@@ -109,9 +139,9 @@ export function AgencyToolsPage({
   useEffect(() => {
     if (activeTab !== 'hotspots') return
     const controller = new AbortController()
-    void loadHotspots(hotspotScope, hotspotPage, controller.signal)
+    void loadHotspots(hotspotScope, hotspotPage, hotspotWindow, controller.signal)
     return () => controller.abort()
-  }, [activeTab, hotspotScope, hotspotPage, loadHotspots])
+  }, [activeTab, hotspotScope, hotspotPage, hotspotWindow, loadHotspots])
 
   const handleSelectTab = (tab: AgencySubTab) => {
     setActiveTab(tab)
@@ -639,44 +669,157 @@ export function AgencyToolsPage({
             </StatusBadge>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}
-          >
-            <div className="level-tabs" role="tablist" aria-label="ขอบเขตจุดความร้อน">
-              {(
-                [
-                  { id: 'sisaket', label: 'ศรีสะเกษ' },
-                  { id: 'thailand', label: 'ประเทศไทย' },
-                  { id: 'world', label: 'ทั้งโลก' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={hotspotScope === opt.id}
-                  className={`level-tab ${hotspotScope === opt.id ? 'active' : ''}`}
-                  onClick={() => {
-                    setHotspotScope(opt.id)
-                    setHotspotPage(1)
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          <div className="hotspot-filter-bar">
+            <div className="hotspot-filter-controls">
+              <div className="level-tabs" role="tablist" aria-label="ขอบเขตจุดความร้อน">
+                {(
+                  [
+                    { id: 'sisaket', label: 'ศรีสะเกษ' },
+                    { id: 'thailand', label: 'ประเทศไทย' },
+                    { id: 'world', label: 'ทั้งโลก' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={hotspotScope === opt.id}
+                    className={`level-tab ${hotspotScope === opt.id ? 'active' : ''}`}
+                    onClick={() => {
+                      setHotspotScope(opt.id)
+                      setHotspotPage(1)
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="level-tabs" role="group" aria-label="กรองช่วงเวลาจุดความร้อน">
+                {HOTSPOT_TIME_WINDOWS.map((win) => (
+                  <button
+                    key={win.id}
+                    type="button"
+                    className={`level-tab ${hotspotWindow === win.id ? 'active' : ''}`}
+                    onClick={() => {
+                      setHotspotWindow(win.id)
+                      setHotspotPage(1)
+                    }}
+                  >
+                    {win.shortLabel}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {hotspotResult && hotspotResult.configured && (
               <span className="subtle-meta tabular-nums">
-                ทั้งหมด {hotspotResult.total.toLocaleString('th-TH')} จุด • กรอบ{' '}
+                พบ {hotspotResult.total.toLocaleString('th-TH')} จุด • กรอบ{' '}
                 <code className="font-mono">{hotspotResult.bbox}</code>
               </span>
+            )}
+          </div>
+
+          <div className="hotspot-nrt-notice" role="note">
+            <Clock size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>
+              {HOTSPOT_REALTIME_NOTICE_TH} • เวลาทั้งหมดในตารางแปลงเป็น{' '}
+              <strong>เวลาไทย (ICT +7)</strong> แล้ว
+            </span>
+          </div>
+
+          <div className="hotspot-guide-card">
+            <div className="card-header-row">
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                }}
+              >
+                <Info size={15} style={{ color: 'var(--accent-primary)' }} />
+                คำอธิบายระดับกำลังความร้อน (FRP) และคลาสความเชื่อมั่น (Confidence)
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ minHeight: '26px', fontSize: '0.76rem' }}
+                aria-expanded={hotspotGuideOpen}
+                onClick={() => setHotspotGuideOpen((v) => !v)}
+              >
+                {hotspotGuideOpen ? (
+                  <>
+                    ซ่อนคำอธิบาย <ChevronUp size={14} />
+                  </>
+                ) : (
+                  <>
+                    แสดงคำอธิบาย <ChevronDown size={14} />
+                  </>
+                )}
+              </button>
+            </div>
+
+            {hotspotGuideOpen && (
+              <div className="hotspot-guide-grid">
+                <div className="hotspot-guide-col">
+                  <div className="hotspot-guide-heading">
+                    กำลังความร้อน (FRP — Fire Radiative Power, หน่วย MW)
+                  </div>
+                  <div className="hotspot-guide-list">
+                    {HOTSPOT_FRP_LEVELS.map((lvl) => (
+                      <div key={lvl.key} className="hotspot-guide-row">
+                        <span
+                          className="hotspot-metric-pill"
+                          style={{
+                            background: lvl.badgeBg,
+                            color: lvl.badgeText,
+                            borderColor: lvl.borderColor,
+                          }}
+                        >
+                          <span
+                            className="hotspot-pill-dot"
+                            style={{ background: lvl.color }}
+                          />
+                          {lvl.rangeText} • {lvl.shortTh}
+                        </span>
+                        <span className="hotspot-guide-desc">
+                          {lvl.meaningTh}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="hotspot-guide-col">
+                  <div className="hotspot-guide-heading">
+                    คลาสความเชื่อมั่น (Confidence — โอกาสเป็นไฟจริงจากดาวเทียม)
+                  </div>
+                  <div className="hotspot-guide-list">
+                    {HOTSPOT_CONFIDENCE_LEVELS.map((c) => (
+                      <div key={c.key} className="hotspot-guide-row">
+                        <span
+                          className="hotspot-metric-pill"
+                          style={{
+                            background: c.badgeBg,
+                            color: c.badgeText,
+                            borderColor: c.borderColor,
+                          }}
+                        >
+                          {c.codeText} • {c.shortTh}
+                        </span>
+                        <span className="hotspot-guide-desc">
+                          {c.meaningTh}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="subtle-meta" style={{ fontSize: '0.75rem', margin: '6px 0 0' }}>
+                    หมายเหตุ: ค่า FRP ต่ำไม่ได้หมายความว่าไม่มีฝุ่น — การเผาแบบคุกรุ่นไม่มีเปลวไฟแรงอาจมีค่า MW ต่ำแต่ปล่อยควัน PM2.5 สูงได้
+                  </p>
+                </div>
+              </div>
             )}
           </div>
 
@@ -693,18 +836,31 @@ export function AgencyToolsPage({
           ) : hotspotError ? (
             <ErrorState
               message={hotspotError}
-              onRetry={() => void loadHotspots(hotspotScope, hotspotPage)}
+              onRetry={() => void loadHotspots(hotspotScope, hotspotPage, hotspotWindow)}
             />
           ) : !hotspotResult || hotspotResult.items.length === 0 ? (
             <EmptyState
-              title="ไม่พบจุดความร้อนในช่วงเวลาล่าสุด"
+              title={
+                hotspotWindow === 'all'
+                  ? 'ไม่พบจุดความร้อนในช่วงเวลาล่าสุด'
+                  : `ไม่พบจุดความร้อนในช่วง ${HOTSPOT_TIME_WINDOWS.find((w) => w.id === hotspotWindow)?.label ?? hotspotWindow}`
+              }
               description={`ไม่พบสัญญาณจุดความร้อนจากดาวเทียม (${hotspotResult?.source ?? 'VIIRS_SNPP_NRT'}) ในขอบเขต${
                 hotspotScope === 'sisaket'
                   ? 'จังหวัดศรีสะเกษ'
                   : hotspotScope === 'thailand'
                     ? 'ประเทศไทย'
                     : 'ทั่วโลก'
-              }`}
+              } ตามช่วงเวลาที่เลือก`}
+              actionLabel={hotspotWindow !== 'all' ? 'ดูทั้งหมดที่มี' : undefined}
+              onAction={
+                hotspotWindow !== 'all'
+                  ? () => {
+                      setHotspotWindow('all')
+                      setHotspotPage(1)
+                    }
+                  : undefined
+              }
             />
           ) : (
             <>
@@ -712,7 +868,7 @@ export function AgencyToolsPage({
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>วัน-เวลา (UTC)</th>
+                      <th>วัน-เวลา (เวลาไทย +7)</th>
                       <th>พื้นที่ / พิกัด (Lat, Lng)</th>
                       <th className="num">กำลังความร้อน (MW)</th>
                       <th>ความเชื่อมั่น</th>
@@ -720,31 +876,83 @@ export function AgencyToolsPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {hotspotResult.items.map((h) => (
-                      <tr key={h.id}>
-                        <td className="tabular-nums">
-                          {h.acq_date} {h.acq_time}
-                        </td>
-                        <td>
-                          {h.tambon_name_th || h.amphoe_name_th ? (
-                            <>
-                              {h.tambon_name_th ? `ต.${h.tambon_name_th} ` : ''}
-                              {h.amphoe_name_th}
-                              <div className="subtle-meta font-mono">
+                    {hotspotResult.items.map((h) => {
+                      const frpInfo = interpretHotspotFrp(h.frp)
+                      const confInfo = interpretHotspotConfidence(h.confidence)
+                      const timeInfo = formatHotspotThaiTime(
+                        h.acq_date,
+                        h.acq_time,
+                        h.acq_datetime
+                      )
+                      return (
+                        <tr key={h.id}>
+                          <td className="tabular-nums">
+                            <div style={{ fontWeight: 700 }}>{timeInfo.thaiDateTime}</div>
+                            <div className="subtle-meta" style={{ fontSize: '0.74rem' }}>
+                              {timeInfo.relativeTh ? `${timeInfo.relativeTh} • ` : ''}
+                              {timeInfo.utcLabel}
+                            </div>
+                          </td>
+                          <td>
+                            {h.tambon_name_th || h.amphoe_name_th ? (
+                              <>
+                                {h.tambon_name_th ? `ต.${h.tambon_name_th} ` : ''}
+                                {h.amphoe_name_th}
+                                <div className="subtle-meta font-mono">
+                                  {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
+                                </div>
+                              </>
+                            ) : (
+                              <span className="font-mono">
                                 {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
-                              </div>
-                            </>
-                          ) : (
-                            <span className="font-mono">
-                              {h.lat.toFixed(4)}, {h.lng.toFixed(4)}
-                            </span>
-                          )}
-                        </td>
-                        <td className="num">{h.frp !== null ? h.frp.toFixed(1) : 'ไม่ระบุ'}</td>
-                        <td>{h.confidence || 'ไม่ระบุ'}</td>
-                        <td>{h.satellite || 'VIIRS'}</td>
-                      </tr>
-                    ))}
+                              </span>
+                            )}
+                          </td>
+                          <td className="num">
+                            <div className="hotspot-cell-stack hotspot-cell-right">
+                              <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                                {h.frp !== null ? `${h.frp.toFixed(1)} MW` : 'ไม่ระบุ'}
+                              </span>
+                              {h.frp !== null && (
+                                <span
+                                  className="hotspot-metric-pill"
+                                  title={frpInfo.meaningTh}
+                                  style={{
+                                    background: frpInfo.badgeBg,
+                                    color: frpInfo.badgeText,
+                                    borderColor: frpInfo.borderColor,
+                                  }}
+                                >
+                                  <span
+                                    className="hotspot-pill-dot"
+                                    style={{ background: frpInfo.color }}
+                                  />
+                                  {frpInfo.shortTh}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="hotspot-cell-stack">
+                              <span
+                                className="hotspot-metric-pill"
+                                title={confInfo.meaningTh}
+                                style={{
+                                  background: confInfo.badgeBg,
+                                  color: confInfo.badgeText,
+                                  borderColor: confInfo.borderColor,
+                                }}
+                              >
+                                {confInfo.key === 'unknown'
+                                  ? 'ไม่ระบุ'
+                                  : `${confInfo.shortTh} (${confInfo.codeText})`}
+                              </span>
+                            </div>
+                          </td>
+                          <td>{h.satellite || 'VIIRS'}</td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

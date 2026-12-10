@@ -8,7 +8,8 @@
     "start": "tsx src/index.ts",
     "seed": "tsx src/db/seed.ts",
     "collect": "tsx src/jobs/runOnce.ts",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

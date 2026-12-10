@@ -27,12 +27,20 @@ export function RequireRole({
   }
 
   if (!allowedRoles.includes(user.role)) {
+    const isOfficerOnly =
+      allowedRoles.includes('user') && !allowedRoles.includes('admin')
     return (
       <RestrictedState
         title="สิทธิ์การใช้งานไม่เพียงพอ (403)"
-        reason="หน้านี้จำกัดเฉพาะผู้ดูแลระบบ (Admin) เท่านั้น บัญชีเจ้าหน้าที่ทั่วไปไม่สามารถเข้าถึงได้"
+        reason={
+          isOfficerOnly
+            ? 'หน้านี้จำกัดเฉพาะเจ้าหน้าที่ปฏิบัติการ (User) เท่านั้น บัญชีผู้ดูแลระบบเน้นเฉพาะการบำรุงรักษาและมอนิเตอร์ระบบ'
+            : 'หน้านี้จำกัดเฉพาะผู้ดูแลระบบ (Admin) เท่านั้น บัญชีเจ้าหน้าที่ทั่วไปไม่สามารถเข้าถึงได้'
+        }
         onBack={onGoHome}
-        backLabel="กลับหน้าภาพรวม"
+        backLabel={
+          isOfficerOnly ? 'กลับหน้าศูนย์บำรุงรักษาระบบ' : 'กลับหน้าภาพรวม'
+        }
       />
     )
   }

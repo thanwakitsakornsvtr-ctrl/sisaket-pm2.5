@@ -9,10 +9,13 @@
    - **Actionable Guidance:** คำแนะนำการปฏิบัติตัวแยก 5 กลุ่มคน (ประชาชนทั่วไป, เด็กเล็ก, ผู้สูงอายุ, ผู้ป่วยทางเดินหายใจ, ผู้ทำงานกลางแจ้ง)
    - **วางแผน 24–48 ชม.:** ช่วงเวลาที่เหมาะสมต่อการทำกิจกรรม + แนวโน้มรายชั่วโมง + คำอธิบายความน่าเชื่อถือของแหล่งข้อมูล
 2. **เจ้าหน้าที่หน่วยงาน (`user` — Login ด้วยบัญชีที่สร้างโดยแอดมิน):**
-   - เข้าถึงหน้ารายละเอียดครบทุกมุมมอง (**ภาพรวม**, **แผนที่ GeoJSON 22 อำเภอ / 206 ตำบลตาม Zoom + หมุดเซนเซอร์จริง + ทิศทางลม + จุดความร้อน**, **โครงสร้าง JSON/API**, **ที่มาและความน่าเชื่อถือ**)
-   - **ศูนย์ปฏิบัติการ (Agency War Room):** ระบบ Watchlist / Alert รายตำบล, กราฟแนวโน้มรายชั่วโมง/7 วัน/30 วัน/รายเดือนจาก SQLite, และ **Export CSV / พิมพ์ PDF รายงาน War Room**
-3. **ผู้ดูแลระบบ (`admin`):**
-   - สิทธิ์ทั้งหมดของเจ้าหน้าที่ + หน้า **Admin Console** สำหรับสร้าง/ระงับ/รีเซ็ตรหัสผ่าน/ลบบัญชี User, ตรวจสอบฐานข้อมูล SQLite และสั่งเก็บข้อมูลลงฐานข้อมูลทันที
+   - เข้าถึงหน้าปฏิบัติการครบทุกมุมมอง (**ภาพรวม**, **แผนที่ GeoJSON 22 อำเภอ / 206 ตำบล + ทิศทางลม + จุดความร้อน + ย้อนหลัง GISTDA**, **กราฟรายชม. GISTDA**, **ที่มาและความน่าเชื่อถือ**)
+   - **ศูนย์ปฏิบัติการ (Agency War Room):** ระบบ Watchlist / Alert รายตำบล, กราฟแนวโน้มจาก SQLite, และ **Export CSV / พิมพ์ PDF**
+   - *แยกบทบาทเด็ดขาด:* ไม่เข้าถึงเครื่องมือดูแลระบบและฐานข้อมูลของ Admin
+3. **ผู้ดูแลระบบ (`admin` — เน้นการบำรุงรักษาและมอนิเตอร์ระบบ):**
+   - *แยกบทบาทเด็ดขาด:* ไม่โหลดและไม่เข้าถึงหน้าทำงานของเจ้าหน้าที่ (Overview/Map/Agency/GISTDA History) โดยมีลิงก์เชื่อมต่อไปยังหน้าสำหรับประชาชน (`/#/public`) และสลับกลับเข้าพื้นที่แอดมินได้
+   - **System Monitoring 4 เลเยอร์:** (1) Infrastructure (CPU, RAM, Disk, Network), (2) Containers (สถานะ Docker, Restarts, CPU/RAM ผ่าน Read-only Socket Proxy), (3) Application (Status 2xx/4xx/5xx, Avg/P50/P95/P99 Latency, Error Rate, Event Loop Lag), (4) Database & External Dependencies (SQLite WAL Health, DNS Lookup, SSL Certificate Expiry, สถานะ API ภายนอก)
+   - **Database Maintenance & Governance:** สั่งเก็บข้อมูลทันที, WAL Checkpoint (`TRUNCATE`), SQLite Integrity Check, Prune ประวัติเก่า, จัดการบัญชีผู้ใช้, และเครื่องมือตรวจสอบ JSON/API
 
 ## แหล่งข้อมูลที่ใช้
 
@@ -22,11 +25,27 @@
 - **NASA FIRMS (เตรียมพร้อมรองรับ `NASA_FIRMS_MAP_KEY`):** ข้อมูลจุดความร้อน (Hotspots)
 
 ## โครงสร้างโปรเจกต์
-- `frontend/` — Frontend (React 19 + Vite 6 + TypeScript + Leaflet)
-- `backend/` — Backend API & SQLite Collector (Node.js + Express + `node:sqlite`)
+- `frontend/` — Frontend (React 19 + Vite 6 + TypeScript + Leaflet) + `Dockerfile` & `nginx.conf`
+- `backend/` — Backend API, 4-Layer Monitoring & SQLite Collector (Node.js + Express + `node:sqlite`) + `Dockerfile`
+- `docker-compose.yml` — Orchestration (`frontend` พอร์ต `5174`, `backend` พอร์ต `4000`, `docker-proxy` แบบ Read-Only บนเครือข่ายภายใน)
 - Root `package.json` — ตัวกลางสำหรับติดตั้ง รัน ทดสอบ และบิลด์ทั้งระบบ
 
 ## การติดตั้งและรันโปรเจกต์
+
+### วิธีที่ 1: รันด้วย Docker Compose (แนะนำสำหรับ Production / Monitoring เต็มรูปแบบ)
+
+```bash
+# 1. สร้างไฟล์ .env และ seed ฐานข้อมูลรอบแรก (หากยังไม่มี backend/data/sisaket.sqlite)
+cp .env.example .env
+
+# 2. บิลด์และเปิดระบบทั้งหมด (Frontend: http://localhost:5174)
+docker compose up -d --build
+
+# 3. ตรวจสอบสถานะคอนเทนเนอร์ทั้ง 3 ตัว
+docker compose ps
+```
+
+### วิธีที่ 2: รันแบบ Development (แยก Terminal)
 
 ```bash
 # 1. ติดตั้ง dependencies ทั้ง Frontend และ Backend

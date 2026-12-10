@@ -24,7 +24,9 @@ const resolvedDbPath = path.isAbsolute(rawDbPath)
   : path.resolve(ROOT_DIR, rawDbPath)
 
 export const SERVER_ENV = {
+  host: getStr('SERVER_HOST', '127.0.0.1'),
   port: getNum('SERVER_PORT', 4000),
+  dockerProxyUrl: getStr('DOCKER_PROXY_URL', ''),
   dbPath: resolvedDbPath,
   jwtSecret: getStr(
     'JWT_SECRET',

@@ -7,12 +7,13 @@ import { getGroundComparisonSnapshot } from '../services/groundReadingService.js
 import { getGistdaHourlySeries } from '../services/gistdaForecastService.js'
 import {
   getHotspotsByScope,
+  parseHotspotTimeWindow,
   type HotspotScope,
 } from '../services/hotspotService.js'
 
 export const agencyRouter = Router()
 
-agencyRouter.use(requireAuth, requireRole('user', 'admin'))
+agencyRouter.use(requireAuth, requireRole('user'))
 
 agencyRouter.get('/dashboard', async (_req, res) => {
   const db = getDb()
@@ -74,7 +75,7 @@ agencyRouter.get('/dashboard', async (_req, res) => {
     .prepare(
       `SELECT id, acq_date, acq_time, acq_datetime, lat, lng, confidence, frp, satellite, amphoe_code, amphoe_name_th, tambon_code, tambon_name_th
        FROM hotspot_events
-       ORDER BY acq_datetime DESC LIMIT 200`
+       ORDER BY acq_datetime DESC LIMIT 500`
     )
     .all()
 
@@ -539,11 +540,12 @@ agencyRouter.get('/hotspots', async (req, res) => {
   const rawScope = String(req.query.scope ?? 'sisaket')
   const scope: HotspotScope =
     rawScope === 'thailand' || rawScope === 'world' ? rawScope : 'sisaket'
+  const timeWindow = parseHotspotTimeWindow(req.query.window)
   const page = Number(req.query.page ?? 1)
   const limit = Number(req.query.limit ?? 20)
 
   try {
-    const payload = await getHotspotsByScope(scope, page, limit)
+    const payload = await getHotspotsByScope(scope, page, limit, timeWindow)
     res.json(payload)
   } catch (err) {
     res.status(502).json({

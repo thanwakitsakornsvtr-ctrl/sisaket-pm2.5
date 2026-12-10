@@ -12,6 +12,7 @@ import type {
   HistoryPoint,
   HotspotScope,
   HotspotsPagePayload,
+  HotspotTimeWindow,
   WatchlistRule,
 } from '../../types/pm25'
 
@@ -119,10 +120,11 @@ export const agencyRepository = {
     scope: HotspotScope = 'sisaket',
     page = 1,
     limit = 20,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    timeWindow: HotspotTimeWindow = 'all'
   ) =>
     apiRequest<HotspotsPagePayload>(
-      `/api/agency/hotspots?scope=${encodeURIComponent(scope)}&page=${page}&limit=${limit}`,
+      `/api/agency/hotspots?scope=${encodeURIComponent(scope)}&window=${encodeURIComponent(timeWindow)}&page=${page}&limit=${limit}`,
       { withAuth: true, signal }
     ),
 

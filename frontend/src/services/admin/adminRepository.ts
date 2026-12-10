@@ -1,5 +1,17 @@
 import { apiRequest } from '../client'
-import type { AdminStatusReport, AdminUserRecord, UserRole } from '../../types/pm25'
+import type {
+  AdminStatusReport,
+  AdminUserRecord,
+  ApplicationMetrics,
+  ContainersMetrics,
+  DependenciesMetrics,
+  InfrastructureMetrics,
+  IntegrityCheckResult,
+  MonitoringOverview,
+  PruneResult,
+  UserRole,
+  WalCheckpointResult,
+} from '../../types/pm25'
 
 export const adminRepository = {
   users: (signal?: AbortSignal) =>
@@ -60,5 +72,55 @@ export const adminRepository = {
       method: 'POST',
       withAuth: true,
       timeoutMs: 60000,
+    }),
+
+  monitoringOverview: (signal?: AbortSignal) =>
+    apiRequest<MonitoringOverview>('/api/admin/monitoring/overview', {
+      withAuth: true,
+      signal,
+    }),
+
+  monitoringInfrastructure: (signal?: AbortSignal) =>
+    apiRequest<InfrastructureMetrics>('/api/admin/monitoring/infrastructure', {
+      withAuth: true,
+      signal,
+    }),
+
+  monitoringContainers: (refresh = false, signal?: AbortSignal) =>
+    apiRequest<ContainersMetrics>(
+      `/api/admin/monitoring/containers${refresh ? '?refresh=1' : ''}`,
+      { withAuth: true, signal }
+    ),
+
+  monitoringApplication: (signal?: AbortSignal) =>
+    apiRequest<ApplicationMetrics>('/api/admin/monitoring/application', {
+      withAuth: true,
+      signal,
+    }),
+
+  monitoringDependencies: (refresh = false, signal?: AbortSignal) =>
+    apiRequest<DependenciesMetrics>(
+      `/api/admin/monitoring/dependencies${refresh ? '?refresh=1' : ''}`,
+      { withAuth: true, signal, timeoutMs: 20000 }
+    ),
+
+  walCheckpoint: () =>
+    apiRequest<WalCheckpointResult>('/api/admin/maintenance/wal-checkpoint', {
+      method: 'POST',
+      withAuth: true,
+    }),
+
+  pruneData: (retentionDays: number) =>
+    apiRequest<PruneResult>('/api/admin/maintenance/prune', {
+      method: 'POST',
+      body: JSON.stringify({ retentionDays }),
+      withAuth: true,
+    }),
+
+  integrityCheck: () =>
+    apiRequest<IntegrityCheckResult>('/api/admin/maintenance/integrity-check', {
+      method: 'POST',
+      withAuth: true,
+      timeoutMs: 30000,
     }),
 }

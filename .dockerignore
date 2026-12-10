@@ -1,0 +1,17 @@
+.git
+node_modules
+frontend/node_modules
+backend/node_modules
+frontend/dist
+*.tsbuildinfo
+backend/data/*.sqlite
+backend/data/*.sqlite-*
+skills
+.env
+.env.*
+!.env.example
+logs
+*.log
+.DS_Store
+.vscode
+api-contract

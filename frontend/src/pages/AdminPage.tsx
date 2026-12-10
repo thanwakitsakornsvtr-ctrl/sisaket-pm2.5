@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
+  Activity,
   Database,
   KeyRound,
   Plus,
-  RefreshCw,
   Search,
   Shield,
   Trash2,
@@ -12,6 +12,12 @@ import {
   UserX,
   X,
 } from 'lucide-react'
+import {
+  AdminMonitoringPanel,
+  type MonitorLayerTab,
+} from '../components/admin/AdminMonitoringPanel'
+import { AdminMaintenancePanel } from '../components/admin/AdminMaintenancePanel'
+import { healthBadgeProps } from '../components/admin/formatters'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import {
   EmptyState,
@@ -22,29 +28,55 @@ import { SlideOverDrawer } from '../components/ui/SlideOverDrawer'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { adminRepository } from '../services/admin/adminRepository'
 import { isAbortError } from '../services/client'
-import type { AdminStatusReport, AdminUserRecord, UserRole } from '../types/pm25'
+import type {
+  AdminStatusReport,
+  AdminUserRecord,
+  ApplicationMetrics,
+  ContainersMetrics,
+  DependenciesMetrics,
+  InfrastructureMetrics,
+  MonitoringOverview,
+  UserRole,
+} from '../types/pm25'
 
-export type AdminSubTab = 'users' | 'system'
+export type AdminSubTab = 'monitoring' | 'maintenance' | 'users'
 
 interface AdminPageProps {
   currentUserId: number
   onDataCollected: () => Promise<void>
   initialTab?: AdminSubTab
   onTabChange?: (tab: AdminSubTab) => void
+  refreshTrigger?: number
 }
 
 export function AdminPage({
   currentUserId,
   onDataCollected,
-  initialTab = 'users',
+  initialTab = 'monitoring',
   onTabChange,
+  refreshTrigger = 0,
 }: AdminPageProps) {
   const [activeTab, setActiveTab] = useState<AdminSubTab>(initialTab)
+  const [activeLayer, setActiveLayer] = useState<MonitorLayerTab>('infra')
+  const [autoRefresh, setAutoRefresh] = useState(true)
+
+  // Monitoring state (4 layers)
+  const [overview, setOverview] = useState<MonitoringOverview | null>(null)
+  const [infra, setInfra] = useState<InfrastructureMetrics | null>(null)
+  const [containers, setContainers] = useState<ContainersMetrics | null>(null)
+  const [appMetrics, setAppMetrics] = useState<ApplicationMetrics | null>(null)
+  const [dependencies, setDependencies] = useState<DependenciesMetrics | null>(null)
+  const [monitorLoading, setMonitorLoading] = useState(true)
+  const [monitorError, setMonitorError] = useState<string | null>(null)
+  const [probingDeps, setProbingDeps] = useState(false)
+
+  // Users & DB status state
   const [users, setUsers] = useState<AdminUserRecord[]>([])
   const [status, setStatus] = useState<AdminStatusReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [collecting, setCollecting] = useState(false)
+  const [maintenanceBusy, setMaintenanceBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -62,10 +94,13 @@ export function AdminPage({
 
   // Accessible Dialog states (replacing window.prompt & window.confirm)
   const [toggleTarget, setToggleTarget] = useState<AdminUserRecord | null>(null)
-  const [collectConfirmOpen, setCollectConfirmOpen] = useState(false)
   const [resetTarget, setResetTarget] = useState<AdminUserRecord | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRecord | null>(null)
   const [dialogBusy, setDialogBusy] = useState(false)
+
+  useEffect(() => {
+    setActiveTab(initialTab)
+  }, [initialTab])
 
   const handleSelectTab = (tab: AdminSubTab) => {
     setActiveTab(tab)
@@ -85,18 +120,88 @@ export function AdminPage({
     } catch (err) {
       if (isAbortError(err)) return
       setLoadError(
-        err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลระบบจัดการได้'
+        err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลผู้ดูแลระบบได้'
       )
     } finally {
       setLoading(false)
     }
   }, [])
 
+  const loadMonitoring = useCallback(
+    async (signal?: AbortSignal, silent = false) => {
+      if (!silent) {
+        setMonitorLoading(true)
+      }
+      setMonitorError(null)
+      try {
+        const [ov, inf, cnt, app, deps] = await Promise.all([
+          adminRepository.monitoringOverview(signal),
+          adminRepository.monitoringInfrastructure(signal),
+          adminRepository.monitoringContainers(false, signal),
+          adminRepository.monitoringApplication(signal),
+          adminRepository.monitoringDependencies(false, signal),
+        ])
+        setOverview(ov)
+        setInfra(inf)
+        setContainers(cnt)
+        setAppMetrics(app)
+        setDependencies(deps)
+      } catch (err) {
+        if (isAbortError(err)) return
+        setMonitorError(
+          err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลมอนิเตอร์ระบบได้'
+        )
+      } finally {
+        if (!silent) {
+          setMonitorLoading(false)
+        }
+      }
+    },
+    []
+  )
+
   useEffect(() => {
     const controller = new AbortController()
     void loadAll(controller.signal)
+    void loadMonitoring(controller.signal)
     return () => controller.abort()
-  }, [loadAll])
+  }, [loadAll, loadMonitoring])
+
+  useEffect(() => {
+    if (refreshTrigger <= 0) return
+    const controller = new AbortController()
+    void loadAll(controller.signal)
+    void loadMonitoring(controller.signal, true)
+    return () => controller.abort()
+  }, [refreshTrigger, loadAll, loadMonitoring])
+
+  useEffect(() => {
+    if (activeTab !== 'monitoring' || !autoRefresh) return
+    const timer = window.setInterval(() => {
+      void loadMonitoring(undefined, true)
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [activeTab, autoRefresh, loadMonitoring])
+
+  const handleProbeDependencies = async () => {
+    setProbingDeps(true)
+    setError(null)
+    try {
+      const [deps, ov] = await Promise.all([
+        adminRepository.monitoringDependencies(true),
+        adminRepository.monitoringOverview(),
+      ])
+      setDependencies(deps)
+      setOverview(ov)
+      setMessage('ทดสอบ DNS, SSL และปลายทางบริการภายนอกครบถ้วนแล้ว')
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'ทดสอบบริการภายนอกไม่สำเร็จ'
+      )
+    } finally {
+      setProbingDeps(false)
+    }
+  }
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -199,9 +304,8 @@ export function AdminPage({
     }
   }
 
-  const handleConfirmCollectNow = async () => {
+  const handleCollectNow = async () => {
     setCollecting(true)
-    setDialogBusy(true)
     setMessage(null)
     setError(null)
     try {
@@ -209,15 +313,74 @@ export function AdminPage({
       setMessage(
         `ดึงข้อมูลสำเร็จ: PM2.5 +${res.pm25Rows} แถว, ลม +${res.windRows} แถว, จุดความร้อน +${res.hotspotRows} แถว`
       )
-      setCollectConfirmOpen(false)
-      await Promise.all([loadAll(), onDataCollected()])
+      await Promise.all([loadAll(), loadMonitoring(undefined, true), onDataCollected()])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'รันตัวเก็บข้อมูลไม่สำเร็จ')
     } finally {
       setCollecting(false)
-      setDialogBusy(false)
     }
   }
+
+  const handleWalCheckpoint = async () => {
+    setMaintenanceBusy(true)
+    setMessage(null)
+    setError(null)
+    try {
+      const res = await adminRepository.walCheckpoint()
+      setMessage(
+        `WAL Checkpoint สำเร็จ: รวม ${res.checkpointedFrames}/${res.logFrames} frames • ขนาดไฟล์ WAL คงเหลือ ${res.walBytes} bytes`
+      )
+      await Promise.all([loadAll(), loadMonitoring(undefined, true)])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ทำ WAL Checkpoint ไม่สำเร็จ')
+    } finally {
+      setMaintenanceBusy(false)
+    }
+  }
+
+  const handleIntegrityCheck = async () => {
+    setMaintenanceBusy(true)
+    setMessage(null)
+    setError(null)
+    try {
+      const res = await adminRepository.integrityCheck()
+      if (res.ok) {
+        setMessage(
+          `ตรวจความสมบูรณ์ SQLite ผ่าน (${res.result}) • ใช้เวลา ${res.durationMs} ms`
+        )
+      } else {
+        setError(`ผลการตรวจ SQLite: ${res.result}`)
+      }
+      await loadMonitoring(undefined, true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ตรวจความสมบูรณ์ SQLite ไม่สำเร็จ')
+    } finally {
+      setMaintenanceBusy(false)
+    }
+  }
+
+  const handlePruneData = async (retentionDays: number) => {
+    setMaintenanceBusy(true)
+    setMessage(null)
+    setError(null)
+    try {
+      const res = await adminRepository.pruneData(retentionDays)
+      const totalDeleted =
+        res.deleted.metricsRows +
+        res.deleted.collectorRuns +
+        res.deleted.alertLogs
+      setMessage(
+        `ล้างบันทึกเก่ากว่า ${res.retentionDays} วันเรียบร้อยแล้ว (ลบ ${totalDeleted} แถว: Metrics ${res.deleted.metricsRows}, Collector ${res.deleted.collectorRuns}, Alerts ${res.deleted.alertLogs})`
+      )
+      await Promise.all([loadAll(), loadMonitoring(undefined, true)])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ล้างบันทึกเก่าไม่สำเร็จ')
+    } finally {
+      setMaintenanceBusy(false)
+    }
+  }
+
+  const overallBadge = overview ? healthBadgeProps(overview.overallStatus) : null
 
   return (
     <main className="page-container section-stack">
@@ -227,24 +390,20 @@ export function AdminPage({
             <Shield size={20} style={{ color: 'var(--accent-primary)' }} />
             <div>
               <h2 className="page-title" style={{ fontSize: '1.3rem' }}>
-                จัดการระบบและบัญชีผู้ใช้
+                ศูนย์บำรุงรักษาและมอนิเตอร์ระบบ
               </h2>
               <p className="subtle-meta" style={{ margin: '2px 0 0' }}>
-                ควบคุมสิทธิ์เจ้าหน้าที่และตรวจสอบการทำงานของตัวเก็บข้อมูลอัตโนมัติ
+                ติดตามสถานะเซิร์ฟเวอร์ Docker แอปพลิเคชัน บริการภายนอก และจัดการสิทธิ์ผู้ใช้งาน
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={collecting}
-              onClick={() => setCollectConfirmOpen(true)}
-            >
-              <RefreshCw size={14} className={collecting ? 'spin' : ''} />
-              {collecting ? 'กำลังเก็บข้อมูล...' : 'ดึงข้อมูลเข้าฐานข้อมูลทันที'}
-            </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            {overallBadge && (
+              <StatusBadge tone={overallBadge.tone}>
+                ภาพรวมระบบ: {overallBadge.label}
+              </StatusBadge>
+            )}
             {activeTab === 'users' && (
               <button
                 type="button"
@@ -266,22 +425,32 @@ export function AdminPage({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'monitoring'}
+              className={`level-tab ${activeTab === 'monitoring' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('monitoring')}
+            >
+              <Activity size={14} />
+              มอนิเตอร์ระบบ (4 เลเยอร์)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'maintenance'}
+              className={`level-tab ${activeTab === 'maintenance' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('maintenance')}
+            >
+              <Database size={14} />
+              บำรุงรักษาฐานข้อมูล & ตัวเก็บข้อมูล
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'users'}
               className={`level-tab ${activeTab === 'users' ? 'active' : ''}`}
               onClick={() => handleSelectTab('users')}
             >
               <Users size={14} />
               บัญชีผู้ใช้งาน ({users.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'system'}
-              className={`level-tab ${activeTab === 'system' ? 'active' : ''}`}
-              onClick={() => handleSelectTab('system')}
-            >
-              <Database size={14} />
-              สถานะฐานข้อมูล & ตัวเก็บข้อมูล
             </button>
           </div>
         </div>
@@ -298,7 +467,24 @@ export function AdminPage({
         </div>
       )}
 
-      {loading ? (
+      {activeTab === 'monitoring' ? (
+        <AdminMonitoringPanel
+          activeLayer={activeLayer}
+          onSelectLayer={setActiveLayer}
+          overview={overview}
+          infra={infra}
+          containers={containers}
+          appMetrics={appMetrics}
+          dependencies={dependencies}
+          loading={monitorLoading}
+          error={monitorError}
+          probingDeps={probingDeps}
+          autoRefresh={autoRefresh}
+          onToggleAutoRefresh={setAutoRefresh}
+          onRefreshAll={() => void loadMonitoring()}
+          onProbeDependencies={() => void handleProbeDependencies()}
+        />
+      ) : loading ? (
         <LoadingSkeleton variant="table" message="กำลังโหลดข้อมูลผู้ดูแลระบบ..." />
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadAll()} />
@@ -425,83 +611,15 @@ export function AdminPage({
           )}
         </section>
       ) : (
-        <section className="section-stack">
-          {status && (
-            <>
-              <div className="metric-strip" style={{ marginBottom: 0 }}>
-                <div className="metric-strip-item">
-                  <span className="metric-strip-label">ข้อมูล PM2.5 สะสม</span>
-                  <span className="metric-strip-value">{status.counts.pm25Snapshots}</span>
-                  <span className="metric-strip-meta">แถวข้อมูล</span>
-                </div>
-                <div className="metric-strip-item">
-                  <span className="metric-strip-label">ข้อมูลลมสะสม</span>
-                  <span className="metric-strip-value">{status.counts.windSnapshots}</span>
-                  <span className="metric-strip-meta">แถวข้อมูล</span>
-                </div>
-                <div className="metric-strip-item">
-                  <span className="metric-strip-label">จุดความร้อน (Hotspots)</span>
-                  <span className="metric-strip-value">{status.counts.hotspotEvents}</span>
-                  <span className="metric-strip-meta">
-                    {status.nasaFirmsConfigured ? 'เชื่อมต่อ FIRMS แล้ว' : 'ยังไม่ตั้งค่าคีย์'}
-                  </span>
-                </div>
-                <div className="metric-strip-item">
-                  <span className="metric-strip-label">รอบเก็บอัตโนมัติ</span>
-                  <span className="metric-strip-value">
-                    {status.collectIntervalMinutes} นาที
-                  </span>
-                  <span className="metric-strip-meta">ทำงานต่อเนื่อง</span>
-                </div>
-              </div>
-
-              <div className="simple-card section-stack">
-                <h3 className="section-title">ประวัติการทำงานล่าสุดของตัวเก็บข้อมูล</h3>
-                {status.recentRuns.length === 0 ? (
-                  <EmptyState
-                    title="ยังไม่มีประวัติการเก็บข้อมูล"
-                    description="กดปุ่มดึงข้อมูลเข้าฐานข้อมูลทันทีเพื่อเริ่มเก็บข้อมูลรอบแรก"
-                    actionLabel="ดึงข้อมูลทันที"
-                    onAction={() => setCollectConfirmOpen(true)}
-                  />
-                ) : (
-                  <div className="table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>เวลาเริ่มต้น</th>
-                          <th>สถานะ</th>
-                          <th className="num">PM2.5</th>
-                          <th className="num">ลม</th>
-                          <th className="num">Hotspot</th>
-                          <th>หมายเหตุ</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {status.recentRuns.map((run) => (
-                          <tr key={run.id}>
-                            <td className="tabular-nums">{run.started_at}</td>
-                            <td>
-                              <StatusBadge
-                                tone={run.status === 'success' ? 'success' : 'warning'}
-                              >
-                                {run.status}
-                              </StatusBadge>
-                            </td>
-                            <td className="num">{run.pm25_rows}</td>
-                            <td className="num">{run.wind_rows}</td>
-                            <td className="num">{run.hotspot_rows}</td>
-                            <td className="subtle-meta">{run.notes}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </section>
+        <AdminMaintenancePanel
+          status={status}
+          collecting={collecting}
+          busyAction={maintenanceBusy}
+          onCollectNow={handleCollectNow}
+          onWalCheckpoint={handleWalCheckpoint}
+          onIntegrityCheck={handleIntegrityCheck}
+          onPruneData={handlePruneData}
+        />
       )}
 
       {/* Slide-Over Drawer: Create User */}
@@ -629,17 +747,6 @@ export function AdminPage({
         busy={dialogBusy}
         onConfirm={() => void handleConfirmToggleActive()}
         onCancel={() => setToggleTarget(null)}
-      />
-
-      {/* Accessible Collect Now Dialog */}
-      <ConfirmDialog
-        open={collectConfirmOpen}
-        title="ยืนยันการดึงข้อมูลเข้าฐานข้อมูลทันที"
-        description="ระบบจะดึงข้อมูล PM2.5, ทิศทางลม และจุดความร้อนจากแหล่งข้อมูลภายนอกมาบันทึกลงฐานข้อมูล SQLite รอบใหม่ทันที"
-        confirmLabel="เริ่มดึงข้อมูล"
-        busy={collecting}
-        onConfirm={() => void handleConfirmCollectNow()}
-        onCancel={() => !collecting && setCollectConfirmOpen(false)}
       />
 
       {/* Accessible Delete User Dialog */}

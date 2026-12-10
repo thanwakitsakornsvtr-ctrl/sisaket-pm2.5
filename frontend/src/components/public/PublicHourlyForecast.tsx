@@ -1,5 +1,11 @@
 import { Clock, Moon, Sparkles, Sun, Sunrise, Sunset } from 'lucide-react'
 import type { ActivityWindow, OpenMeteoHourlyPoint } from '../../types/pm25'
+import {
+  buildHourlyCurveTicks,
+  computeTimeAlignedX,
+  formatHourClock,
+  type ValidHourlyPoint,
+} from '../../utils/hourlyChart.ts'
 
 interface PublicHourlyForecastProps {
   currentPm25: number
@@ -47,55 +53,68 @@ export function PublicHourlyForecast({
   forecast,
 }: PublicHourlyForecastProps) {
   const validPoints = forecast.hourly.filter(
-    (p): p is OpenMeteoHourlyPoint & { pm25: number } => p.pm25 !== null
+    (p): p is ValidHourlyPoint => p.pm25 !== null
   )
   const bestWindow = findBestWindow(forecast.activityWindows)
 
   // Show upcoming hourly forecast slots (GISTDA provides up to +3h forecast)
   const upcomingSlots = validPoints.filter((p) => p.isForecast).slice(0, 8)
 
-  const width = 680
-  const height = 126
-  const padX = 18
-  const padTop = 34
-  const padBottom = 10
+  const width = 900
+  const height = 166
+  const padX = 28
+  const padTop = 38
+  const padBottom = 28
+  const axisY = height - padBottom
 
   const allValues = [...validPoints.map((p) => p.pm25), currentPm25]
   const minVal = Math.max(0, Math.min(...allValues) - 2)
   const maxVal = Math.max(...allValues, 18) + 3
   const span = maxVal - minVal || 1
 
-  const toX = (idx: number) =>
-    validPoints.length > 1
-      ? padX + (idx / (validPoints.length - 1)) * (width - padX * 2)
-      : width / 2
+  const toX = computeTimeAlignedX(validPoints, padX, width)
   const toY = (val: number) =>
-    height - padBottom - ((val - minVal) / span) * (height - padTop - padBottom)
+    axisY - ((val - minVal) / span) * (axisY - padTop)
 
   const pastCount = validPoints.filter((p) => !p.isForecast).length
-  const nowIdx = Math.max(0, Math.min(validPoints.length - 1, pastCount - 1))
+  const nowIdx =
+    pastCount > 0 ? Math.min(validPoints.length - 1, pastCount - 1) : 0
   const nowX = toX(nowIdx)
   const liveY = toY(currentPm25)
 
-  const linePath =
-    validPoints.length >= 2
-      ? validPoints
-          .map(
-            (p, i) =>
-              `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(p.pm25).toFixed(1)}`
-          )
-          .join(' ')
-      : ''
+  const buildSegmentPath = (startIdx: number, endIdx: number) => {
+    if (endIdx <= startIdx) return ''
+    const parts: string[] = []
+    for (let i = startIdx; i <= endIdx; i++) {
+      parts.push(
+        `${i === startIdx ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(validPoints[i].pm25).toFixed(1)}`
+      )
+    }
+    return parts.join(' ')
+  }
 
-  const areaPath =
-    validPoints.length >= 2
-      ? `${linePath} L ${toX(validPoints.length - 1).toFixed(1)} ${(height - padBottom).toFixed(1)} L ${toX(0).toFixed(1)} ${(height - padBottom).toFixed(1)} Z`
-      : ''
+  const pastLinePath =
+    validPoints.length >= 2 && nowIdx > 0 ? buildSegmentPath(0, nowIdx) : ''
+  const pastAreaPath = pastLinePath
+    ? `${pastLinePath} L ${toX(nowIdx).toFixed(1)} ${axisY.toFixed(1)} L ${toX(0).toFixed(1)} ${axisY.toFixed(1)} Z`
+    : ''
 
-  const tickIndices =
-    validPoints.length >= 5
-      ? [0, Math.floor(validPoints.length * 0.25), nowIdx, Math.floor(validPoints.length * 0.75), validPoints.length - 1]
-      : []
+  const forecastLinePath =
+    validPoints.length >= 2 && nowIdx < validPoints.length - 1
+      ? buildSegmentPath(nowIdx, validPoints.length - 1)
+      : ''
+  const forecastAreaPath = forecastLinePath
+    ? `${forecastLinePath} L ${toX(validPoints.length - 1).toFixed(1)} ${axisY.toFixed(1)} L ${toX(nowIdx).toFixed(1)} ${axisY.toFixed(1)} Z`
+    : ''
+
+  const ticks = buildHourlyCurveTicks({
+    points: validPoints,
+    nowIdx,
+    toX,
+    width,
+    padX,
+    minGapPx: 74,
+  })
 
   const clampedBadgeX = Math.max(76, Math.min(width - 76, nowX))
 
@@ -122,9 +141,22 @@ export function PublicHourlyForecast({
         )}
       </div>
 
-      {/* Weather-App Smooth Gradient Area Curve (Screen 4 style) */}
+      {/* Time-aligned area curve: solid past 24h + dashed +3h forecast */}
       {validPoints.length >= 2 && (
         <div className="weather-curve-wrap">
+          <div className="weather-curve-legend tabular-nums" aria-hidden="true">
+            <span className="weather-curve-legend-item">
+              <span className="weather-curve-swatch-solid" />
+              ย้อนหลังรายชม.
+            </span>
+            {forecastLinePath && (
+              <span className="weather-curve-legend-item">
+                <span className="weather-curve-swatch-dashed" />
+                พยากรณ์ +3 ชม.
+              </span>
+            )}
+          </div>
+
           <svg
             viewBox={`0 0 ${width} ${height}`}
             className="weather-curve-svg"
@@ -133,26 +165,74 @@ export function PublicHourlyForecast({
           >
             <defs>
               <linearGradient id="pmCurveArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.34" />
+                <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.30" />
                 <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0.02" />
+              </linearGradient>
+              <linearGradient id="pmForecastArea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#6366f1" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#6366f1" stopOpacity="0.02" />
               </linearGradient>
             </defs>
 
-            <path d={areaPath} fill="url(#pmCurveArea)" />
-            <path
-              d={linePath}
-              fill="none"
-              stroke="var(--accent-primary)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            {/* Baseline axis */}
+            <line
+              x1={padX}
+              y1={axisY}
+              x2={width - padX}
+              y2={axisY}
+              stroke="var(--border-subtle)"
+              strokeWidth="1"
             />
 
+            {pastAreaPath && <path d={pastAreaPath} fill="url(#pmCurveArea)" />}
+            {forecastAreaPath && (
+              <path d={forecastAreaPath} fill="url(#pmForecastArea)" />
+            )}
+
+            {pastLinePath && (
+              <path
+                d={pastLinePath}
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+
+            {forecastLinePath && (
+              <path
+                d={forecastLinePath}
+                fill="none"
+                stroke="#6366f1"
+                strokeWidth="2.4"
+                strokeDasharray="6 4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+
+            {/* Forecast hour dots */}
+            {validPoints.map((pt, i) =>
+              i > nowIdx ? (
+                <circle
+                  key={pt.time}
+                  cx={toX(i)}
+                  cy={toY(pt.pm25)}
+                  r="3.2"
+                  fill="#6366f1"
+                  stroke="var(--bg-surface)"
+                  strokeWidth="1.5"
+                />
+              ) : null
+            )}
+
+            {/* Exact "Now" vertical reference line */}
             <line
               x1={nowX}
-              y1={24}
+              y1={25}
               x2={nowX}
-              y2={height - padBottom}
+              y2={axisY}
               stroke="var(--border-strong)"
               strokeWidth="1.2"
               strokeDasharray="4 3"
@@ -162,17 +242,17 @@ export function PublicHourlyForecast({
               x={clampedBadgeX - 66}
               y={4}
               width="132"
-              height="20"
-              rx="10"
+              height="21"
+              rx="10.5"
               fill="var(--bg-surface)"
               stroke="var(--accent-primary)"
               strokeWidth="1"
             />
             <text
               x={clampedBadgeX}
-              y={17.5}
+              y={18}
               textAnchor="middle"
-              fontSize="11"
+              fontSize="11.5"
               fontWeight="700"
               fill="var(--accent-primary)"
             >
@@ -188,21 +268,31 @@ export function PublicHourlyForecast({
               stroke="var(--bg-surface)"
               strokeWidth="2"
             />
-          </svg>
 
-          {tickIndices.length > 0 && (
-            <div className="weather-curve-ticks tabular-nums" aria-hidden="true">
-              {tickIndices.map((idx) => {
-                const pt = validPoints[idx]
-                if (!pt) return null
-                return (
-                  <span key={`${idx}-${pt.time}`}>
-                    {idx === nowIdx ? 'ตอนนี้' : pt.time.slice(11, 16)}
-                  </span>
-                )
-              })}
-            </div>
-          )}
+            {/* Aligned X-axis tick marks and time labels */}
+            {ticks.map((tick) => (
+              <g key={`${tick.index}-${tick.label}`}>
+                <line
+                  x1={tick.x}
+                  y1={axisY}
+                  x2={tick.x}
+                  y2={axisY + 4}
+                  stroke={tick.isNow ? 'var(--accent-primary)' : 'var(--border-strong)'}
+                  strokeWidth={tick.isNow ? '1.5' : '1'}
+                />
+                <text
+                  x={tick.x}
+                  y={axisY + 18}
+                  textAnchor={tick.anchor}
+                  fontSize="11.5"
+                  fontWeight={tick.isNow ? '700' : '500'}
+                  fill={tick.isNow ? 'var(--accent-primary)' : 'var(--text-muted)'}
+                >
+                  {tick.label}
+                </text>
+              </g>
+            ))}
+          </svg>
         </div>
       )}
 
@@ -230,7 +320,7 @@ export function PublicHourlyForecast({
         })}
       </div>
 
-      {/* Horizontal Hourly Forecast Strip (Screens 1-3 style) */}
+      {/* Horizontal Hourly Forecast Strip */}
       {upcomingSlots.length > 0 && (
         <div className="weather-hourly-strip" aria-label="พยากรณ์รายชั่วโมงถัดไป (GISTDA)">
           <div className="weather-hour-pill active">
@@ -247,7 +337,7 @@ export function PublicHourlyForecast({
           {upcomingSlots.map((slot) => (
             <div key={slot.time} className="weather-hour-pill">
               <span className="weather-hour-time tabular-nums">
-                {slot.time.slice(11, 16)}
+                {formatHourClock(slot.time)}
               </span>
               <span
                 className="weather-hour-dot"

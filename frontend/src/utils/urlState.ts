@@ -1,4 +1,9 @@
-import type { AuthUser } from '../types/pm25'
+import type {
+  AuthUser,
+  GistdaHourlyRange,
+  MapSourceMode,
+  MapTimeMode,
+} from '../types/pm25'
 
 export type AppPage =
   | 'public'
@@ -7,7 +12,6 @@ export type AppPage =
   | 'map'
   | 'agency'
   | 'gistda-history'
-  | 'gistda-map-history'
   | 'methodology'
   | 'admin'
   | 'json'
@@ -17,6 +21,13 @@ export interface HashRouteState {
   params: Record<string, string>
 }
 
+export interface MapRouteState {
+  source: MapSourceMode
+  mode: MapTimeMode
+  range: GistdaHourlyRange
+  dt: string
+}
+
 const VALID_PAGES: AppPage[] = [
   'public',
   'learn',
@@ -24,17 +35,23 @@ const VALID_PAGES: AppPage[] = [
   'map',
   'agency',
   'gistda-history',
-  'gistda-map-history',
   'methodology',
   'admin',
   'json',
 ]
 
+const VALID_MAP_SOURCES: MapSourceMode[] = [
+  'all',
+  'gistda',
+  'air4thai',
+  'dustboy',
+  'open-meteo',
+  'nasa-firms',
+]
+
 export function parseHashRoute(rawHash: string): HashRouteState {
   const cleaned = rawHash.replace(/^#\/?/, '')
   const [rawPath, rawQuery = ''] = cleaned.split('?')
-  const candidate = (rawPath || 'public') as AppPage
-  const page: AppPage = VALID_PAGES.includes(candidate) ? candidate : 'public'
 
   const sp = new URLSearchParams(rawQuery)
   const params: Record<string, string> = {}
@@ -42,7 +59,47 @@ export function parseHashRoute(rawHash: string): HashRouteState {
     if (value !== '') params[key] = value
   })
 
+  // Legacy alias: normalize #/gistda-map-history?... directly into unified #/map history mode
+  if (rawPath === 'gistda-map-history') {
+    return {
+      page: 'map',
+      params: {
+        ...params,
+        source: 'gistda',
+        mode: 'history',
+      },
+    }
+  }
+
+  const candidate = (rawPath || 'public') as AppPage
+  const page: AppPage = VALID_PAGES.includes(candidate) ? candidate : 'public'
+
   return { page, params }
+}
+
+export function parseMapRouteParams(
+  params: Record<string, string>
+): MapRouteState {
+  const isHistory =
+    params.mode === 'history' || Boolean(params.dt) || Boolean(params.range)
+  const source: MapSourceMode = isHistory
+    ? 'gistda'
+    : VALID_MAP_SOURCES.includes(params.source as MapSourceMode)
+      ? (params.source as MapSourceMode)
+      : 'all'
+  const range: GistdaHourlyRange =
+    params.range === '24h' ||
+    params.range === '7d' ||
+    params.range === 'all'
+      ? params.range
+      : '48h'
+
+  return {
+    source,
+    mode: isHistory ? 'history' : 'live',
+    range,
+    dt: params.dt ?? '',
+  }
 }
 
 export function buildHashRoute(
@@ -61,10 +118,24 @@ export function buildHashRoute(
   return qs ? `#/${page}?${qs}` : `#/${page}`
 }
 
+const OFFICER_ONLY_PAGES: AppPage[] = [
+  'overview',
+  'map',
+  'agency',
+  'gistda-history',
+]
+
+const ADMIN_ONLY_PAGES: AppPage[] = ['admin', 'json']
+
+export function getDefaultWorkspacePage(user: AuthUser): AppPage {
+  return user.role === 'admin' ? 'admin' : 'overview'
+}
+
 export function canAccessPage(page: AppPage, user: AuthUser | null): boolean {
   if (page === 'public' || page === 'learn' || page === 'methodology') return true
   if (!user) return false
-  if (page === 'admin' || page === 'json') return user.role === 'admin'
+  if (ADMIN_ONLY_PAGES.includes(page)) return user.role === 'admin'
+  if (OFFICER_ONLY_PAGES.includes(page)) return user.role === 'user'
   return true
 }
 
@@ -76,7 +147,10 @@ export function resolveAccessiblePage(
     return { page: requested, restricted: false }
   }
   if (!user) return { page: 'public', restricted: false }
-  if ((requested === 'admin' || requested === 'json') && user.role !== 'admin') {
+  if (ADMIN_ONLY_PAGES.includes(requested) && user.role !== 'admin') {
+    return { page: requested, restricted: true }
+  }
+  if (OFFICER_ONLY_PAGES.includes(requested) && user.role !== 'user') {
     return { page: requested, restricted: true }
   }
   return { page: requested, restricted: false }

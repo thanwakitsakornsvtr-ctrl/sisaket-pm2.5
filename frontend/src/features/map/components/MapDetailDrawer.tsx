@@ -1,8 +1,12 @@
-import { ChevronRight, Radio, Satellite, X } from 'lucide-react'
+import { ChevronRight, Clock, Radio, Satellite, TrendingUp, X } from 'lucide-react'
+import { formatGistdaTimestamp } from '../../../components/agency/GistdaHourlyLineChart'
 import { TrendSparkline } from '../../../components/TrendSparkline'
 import type {
+  AdminLevel,
   AmphoePm25,
   GistdaForecastPayload,
+  GistdaHourlyRange,
+  GistdaMapSnapshotPayload,
   GroundSensorSite,
   LocationSelection,
   OpenMeteoComparison,
@@ -10,6 +14,13 @@ import type {
   TambonPm25,
 } from '../../../types/pm25'
 import { getAqiLevel } from '../../../utils/aqi'
+
+interface HistoryDrawerContext {
+  recordedAt: string
+  summary: GistdaMapSnapshotPayload['summary'] | null
+  snapLoading: boolean
+  range: GistdaHourlyRange
+}
 
 interface MapDetailDrawerProps {
   dataset: SisaketDataset
@@ -25,6 +36,12 @@ interface MapDetailDrawerProps {
   onChangeSelection: (next: LocationSelection) => void
   onZoomToProvince: () => void
   onClose: () => void
+  historyContext?: HistoryDrawerContext | null
+  onOpenLineChart?: (params: {
+    level: AdminLevel
+    area: string
+    range: GistdaHourlyRange
+  }) => void
 }
 
 export function MapDetailDrawer({
@@ -41,9 +58,13 @@ export function MapDetailDrawer({
   onChangeSelection,
   onZoomToProvince,
   onClose,
+  historyContext = null,
+  onOpenLineChart,
 }: MapDetailDrawerProps) {
   const activeMetric = selectedTambon
     ? {
+        level: 'tambon' as AdminLevel,
+        code: String(selectedTambon.tb_idn),
         levelLabel: 'ระดับตำบล',
         title: `ต.${selectedTambon.tb_tn}`,
         subtitle: `อ.${selectedTambon.ap_tn} • จ.ศรีสะเกษ (${selectedTambon.tb_idn})`,
@@ -52,6 +73,8 @@ export function MapDetailDrawer({
       }
     : selectedAmphoe
       ? {
+          level: 'amphoe' as AdminLevel,
+          code: String(selectedAmphoe.ap_idn),
           levelLabel: 'ระดับอำเภอ',
           title: `อ.${selectedAmphoe.ap_tn}`,
           subtitle: `จ.ศรีสะเกษ (${selectedAmphoe.ap_idn})`,
@@ -59,6 +82,8 @@ export function MapDetailDrawer({
           avg24: selectedAmphoe.pm25Avg24hr,
         }
       : {
+          level: 'province' as AdminLevel,
+          code: String(dataset.province.pv_idn),
           levelLabel: 'ระดับจังหวัด',
           title: `จ.${dataset.province.pv_tn}`,
           subtitle: '22 อำเภอ • 206 ตำบล',
@@ -68,6 +93,10 @@ export function MapDetailDrawer({
 
   const activeAqi = getAqiLevel(activeMetric.pm25)
   const camsCurrent = openMeteo?.currentPm25 ?? null
+  const currentFmt =
+    historyContext && historyContext.recordedAt
+      ? formatGistdaTimestamp(historyContext.recordedAt)
+      : null
 
   return (
     <aside className="map-inspector-panel section-stack" aria-label="รายละเอียดพื้นที่และจุดวัดจริง">
@@ -91,6 +120,38 @@ export function MapDetailDrawer({
           <X size={15} />
         </button>
       </div>
+
+      {historyContext && (
+        <div className="gistda-drawer-time-banner tabular-nums">
+          <div className="card-header-row">
+            <span className="gistda-map-time-title">
+              <Clock size={14} style={{ color: 'var(--accent-primary)' }} />
+              {currentFmt ? currentFmt.fullLabel : 'กำลังโหลดเวลา...'}
+            </span>
+            {historyContext.snapLoading && (
+              <span className="subtle-meta" style={{ fontSize: '0.74rem' }}>
+                กำลังโหลด...
+              </span>
+            )}
+          </div>
+          {historyContext.summary && (
+            <div className="gistda-map-minmax" style={{ marginTop: '4px' }}>
+              <span>
+                สูงสุด: <strong>{historyContext.summary.maxNameTh || '-'}</strong> (
+                {historyContext.summary.maxPm25?.toFixed(1) ?? '—'})
+              </span>
+              <span>
+                ต่ำสุด: <strong>{historyContext.summary.minNameTh || '-'}</strong> (
+                {historyContext.summary.minPm25?.toFixed(1) ?? '—'})
+              </span>
+              <span>
+                เกินเกณฑ์ 37.5: <strong>{historyContext.summary.exceedAmphoeCount}</strong>/
+                {historyContext.summary.amphoeCount} อ.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Breadcrumb */}
       <nav
@@ -171,7 +232,9 @@ export function MapDetailDrawer({
           }}
         >
           <Satellite size={13} />
-          ประมาณการจากดาวเทียม GISTDA
+          {historyContext
+            ? 'ข้อมูลย้อนหลังดาวเทียม GISTDA'
+            : 'ประมาณการจากดาวเทียม GISTDA'}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
@@ -192,39 +255,61 @@ export function MapDetailDrawer({
           </div>
         </div>
 
-        <div
-          style={{
-            marginTop: '8px',
-            paddingTop: '8px',
-            borderTop: '1px solid var(--border-subtle)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            fontSize: '0.8rem',
-          }}
-        >
-          <span style={{ color: 'var(--text-secondary)' }}>แบบจำลอง Open-Meteo CAMS:</span>
-          <strong className="tabular-nums" style={{ color: '#0f766e' }}>
-            {openMeteoLoading
-              ? 'กำลังโหลด...'
-              : camsCurrent !== null
-                ? `${camsCurrent.toFixed(1)} µg/m³`
-                : 'ยังไม่มีข้อมูล'}
-          </strong>
-        </div>
+        {!historyContext && (
+          <>
+            <div
+              style={{
+                marginTop: '8px',
+                paddingTop: '8px',
+                borderTop: '1px solid var(--border-subtle)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: '0.8rem',
+              }}
+            >
+              <span style={{ color: 'var(--text-secondary)' }}>แบบจำลอง Open-Meteo CAMS:</span>
+              <strong className="tabular-nums" style={{ color: '#0f766e' }}>
+                {openMeteoLoading
+                  ? 'กำลังโหลด...'
+                  : camsCurrent !== null
+                    ? `${camsCurrent.toFixed(1)} µg/m³`
+                    : 'ยังไม่มีข้อมูล'}
+              </strong>
+            </div>
 
-        {gistdaForecast && gistdaForecast.hourly.length >= 2 ? (
-          <div style={{ marginTop: '8px' }}>
-            <TrendSparkline
-              hourly={gistdaForecast.hourly}
-              gistdaValue={activeMetric.pm25}
-              height={72}
-            />
-          </div>
-        ) : gistdaForecastLoading ? (
-          <div className="subtle-meta" style={{ marginTop: '8px', fontSize: '0.76rem' }}>
-            กำลังโหลดกราฟแนวโน้ม GISTDA...
-          </div>
-        ) : null}
+            {gistdaForecast && gistdaForecast.hourly.length >= 2 ? (
+              <div style={{ marginTop: '8px' }}>
+                <TrendSparkline
+                  hourly={gistdaForecast.hourly}
+                  gistdaValue={activeMetric.pm25}
+                  height={72}
+                />
+              </div>
+            ) : gistdaForecastLoading ? (
+              <div className="subtle-meta" style={{ marginTop: '8px', fontSize: '0.76rem' }}>
+                กำลังโหลดกราฟแนวโน้ม GISTDA...
+              </div>
+            ) : null}
+          </>
+        )}
+
+        {onOpenLineChart && (
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            style={{ width: '100%', minHeight: '32px', fontSize: '0.78rem', marginTop: '10px' }}
+            onClick={() =>
+              onOpenLineChart({
+                level: activeMetric.level,
+                area: activeMetric.code,
+                range: historyContext?.range ?? '48h',
+              })
+            }
+          >
+            <TrendingUp size={13} />
+            ดูกราฟเส้นรายชั่วโมงพื้นที่นี้
+          </button>
+        )}
       </div>
 
       {/* Ground Sensors */}

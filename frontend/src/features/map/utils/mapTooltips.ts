@@ -1,4 +1,9 @@
 import type { AqiLevelInfo } from '../../../utils/aqi'
+import {
+  formatHotspotThaiTime,
+  interpretHotspotConfidence,
+  interpretHotspotFrp,
+} from '../../../utils/hotspot.ts'
 import type {
   GroundSensorSite,
   HotspotEvent,
@@ -110,10 +115,44 @@ export function buildWindTooltipHtml(w: WindVector, flowDeg: number): string {
 }
 
 export function buildHotspotTooltipHtml(h: HotspotEvent): string {
-  return `<div style="min-width:190px;font-variant-numeric:tabular-nums;">
-    <div style="font-weight:800;font-size:12px;color:#b91c1c;">จุดความร้อน (Hotspot)</div>
-    <div style="font-weight:700;font-size:13px;">${h.tambon_name_th ? `ต.${escapeHtml(h.tambon_name_th)} ` : ''}${escapeHtml(h.amphoe_name_th)}</div>
-    <div style="font-size:12px;color:#334155;">วันที่: ${escapeHtml(h.acq_date)} ${escapeHtml(h.acq_time)}</div>
-    <div style="font-size:12px;color:#334155;">กำลังความร้อน: ${h.frp ?? 'ไม่ระบุ'} MW • ความเชื่อมั่น: ${escapeHtml(h.confidence || 'ไม่ระบุ')}</div>
+  const frpInfo = interpretHotspotFrp(h.frp)
+  const confInfo = interpretHotspotConfidence(h.confidence)
+  const timeInfo = formatHotspotThaiTime(h.acq_date, h.acq_time, h.acq_datetime)
+  const areaLabel = `${h.tambon_name_th ? `ต.${h.tambon_name_th} ` : ''}${h.amphoe_name_th || 'ไม่ระบุอำเภอ'}`
+  const frpText = h.frp !== null ? `${h.frp.toFixed(1)} MW` : 'ไม่ระบุ'
+  const confDisplay =
+    confInfo.key === 'unknown'
+      ? 'ไม่ระบุ'
+      : `${confInfo.shortTh} (${confInfo.codeText})`
+
+  return `<div style="min-width:240px;max-width:296px;font-variant-numeric:tabular-nums;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
+      <span style="font-weight:800;font-size:12px;color:#b91c1c;">จุดความร้อน (Hotspot)</span>
+      <span style="font-size:11px;font-weight:700;color:#475569;">${escapeHtml(h.satellite || 'VIIRS')}</span>
+    </div>
+    <div style="font-weight:700;font-size:13px;">${escapeHtml(areaLabel)}</div>
+    <div style="font-size:12px;color:#0f172a;font-weight:600;margin-top:2px;">
+      เวลาไทย: ${escapeHtml(timeInfo.thaiDateTime)}${timeInfo.relativeTh ? ` <span style="color:#0369a1;font-weight:700;">(${escapeHtml(timeInfo.relativeTh)})</span>` : ''}
+    </div>
+    <div style="font-size:11px;color:#526277;margin-bottom:6px;">
+      ${escapeHtml(timeInfo.utcLabel)} • พิกัด ${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}
+    </div>
+    <div style="padding-top:5px;border-top:1px solid #e2e8f0;font-size:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="color:#334155;">กำลังความร้อน: <strong>${escapeHtml(frpText)}</strong></span>
+        <span style="font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:${frpInfo.badgeBg};color:${frpInfo.badgeText};">${escapeHtml(frpInfo.shortTh)}</span>
+      </div>
+      <div style="font-size:11px;color:#526277;margin-top:2px;line-height:1.35;">${escapeHtml(frpInfo.meaningTh)}</div>
+    </div>
+    <div style="margin-top:5px;padding-top:5px;border-top:1px solid #e2e8f0;font-size:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="color:#334155;">ความเชื่อมั่น: <strong>${escapeHtml(confDisplay)}</strong></span>
+        <span style="font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:${confInfo.badgeBg};color:${confInfo.badgeText};">${escapeHtml(confInfo.shortTh)}</span>
+      </div>
+      <div style="font-size:11px;color:#526277;margin-top:2px;line-height:1.35;">${escapeHtml(confInfo.meaningTh)}</div>
+    </div>
+    <div style="margin-top:5px;padding-top:4px;border-top:1px dashed #cbd5e1;font-size:10.5px;color:#64748b;">
+      Near Real-Time: อาจเป็นเหตุการณ์ที่เกิดแล้ว ~1–4 ชม. ก่อนตรวจพบ
+    </div>
   </div>`
 }

@@ -3,9 +3,9 @@ import {
   Activity,
   BookOpen,
   Code2,
+  Database,
   GraduationCap,
   Home,
-  Layers,
   LayoutGrid,
   LogIn,
   LogOut,
@@ -18,6 +18,7 @@ import {
   Shield,
   Sun,
   TrendingUp,
+  Users,
   X,
 } from 'lucide-react'
 import { BrandMark } from './BrandMark'
@@ -140,8 +141,14 @@ export function PublicHeader({
                 className="btn public-agency-btn btn-sm"
                 onClick={onEnterWorkspace}
               >
-                <LayoutGrid size={14} />
-                เข้าพื้นที่หน่วยงาน
+                {authUser.role === 'admin' ? (
+                  <Shield size={14} />
+                ) : (
+                  <LayoutGrid size={14} />
+                )}
+                {authUser.role === 'admin'
+                  ? 'เข้าพื้นที่ผู้ดูแลระบบ'
+                  : 'เข้าพื้นที่หน่วยงาน'}
               </button>
             ) : (
               <button
@@ -253,8 +260,14 @@ export function PublicHeader({
                 onEnterWorkspace()
               }}
             >
-              <LayoutGrid size={16} />
-              เข้าพื้นที่หน่วยงาน ({authUser.username})
+              {authUser.role === 'admin' ? (
+                <Shield size={16} />
+              ) : (
+                <LayoutGrid size={16} />
+              )}
+              {authUser.role === 'admin'
+                ? `เข้าพื้นที่ผู้ดูแลระบบ (${authUser.username})`
+                : `เข้าพื้นที่หน่วยงาน (${authUser.username})`}
             </button>
           ) : (
             <button
@@ -282,6 +295,8 @@ interface WorkspaceShellNavProps {
   authUser: AuthUser
   onLogout: () => void
   activeAlertCount: number
+  adminTab?: 'monitoring' | 'maintenance' | 'users'
+  onSelectAdminTab?: (tab: 'monitoring' | 'maintenance' | 'users') => void
   source?: DataSourceType
   datetimeThai?: DateTimeInfo
   health?: DataHealthReport
@@ -299,12 +314,11 @@ const PAGE_TITLES: Record<AppPage, string> = {
   public: 'มุมมองประชาชน',
   learn: 'เข้าใจค่าฝุ่น & ลม',
   overview: 'ภาพรวมจังหวัด',
-  map: 'แผนที่เชิงพื้นที่ GIS',
+  map: 'แผนที่เชิงพื้นที่ & ย้อนหลัง GIS',
   agency: 'ศูนย์เฝ้าระวังหน่วยงาน',
   'gistda-history': 'ประวัติ PM2.5 รายชั่วโมง (GISTDA)',
-  'gistda-map-history': 'แผนที่ความหนาแน่นฝุ่นย้อนหลัง (GISTDA)',
   methodology: 'ที่มาและความน่าเชื่อถือ',
-  admin: 'จัดการระบบและบัญชีผู้ใช้',
+  admin: 'ศูนย์บำรุงรักษาและมอนิเตอร์ระบบ',
   json: 'เครื่องมือนักพัฒนา (JSON/API)',
 }
 
@@ -314,6 +328,8 @@ export function WorkspaceSidebar({
   authUser,
   onLogout,
   activeAlertCount,
+  adminTab = 'monitoring',
+  onSelectAdminTab,
   mobileSidebarOpen,
   onToggleMobileSidebar,
   desktopCollapsed,
@@ -325,6 +341,8 @@ export function WorkspaceSidebar({
   | 'authUser'
   | 'onLogout'
   | 'activeAlertCount'
+  | 'adminTab'
+  | 'onSelectAdminTab'
   | 'mobileSidebarOpen'
   | 'onToggleMobileSidebar'
   | 'desktopCollapsed'
@@ -353,6 +371,15 @@ export function WorkspaceSidebar({
     onChangePage(page)
   }
 
+  const goAdminTab = (tab: 'monitoring' | 'maintenance' | 'users') => {
+    onToggleMobileSidebar(false)
+    if (onSelectAdminTab) {
+      onSelectAdminTab(tab)
+    } else {
+      onChangePage('admin')
+    }
+  }
+
   return (
     <>
       {mobileSidebarOpen && (
@@ -366,7 +393,11 @@ export function WorkspaceSidebar({
       <aside
         id="workspace-sidebar"
         className={`app-sidebar no-print ${mobileSidebarOpen ? 'open' : ''} ${desktopCollapsed ? 'collapsed' : ''}`}
-        aria-label="เมนูพื้นที่ทำงานหน่วยงาน"
+        aria-label={
+          authUser.role === 'admin'
+            ? 'เมนูพื้นที่ผู้ดูแลระบบ'
+            : 'เมนูพื้นที่ทำงานหน่วยงาน'
+        }
       >
         <div className="sidebar-top">
           {/* Height-matched 64px header aligned seamlessly with WorkspaceTopbar */}
@@ -374,14 +405,22 @@ export function WorkspaceSidebar({
             <button
               type="button"
               className="brand-lockup brand-lockup-btn"
-              onClick={() => go('overview')}
-              title="กลับหน้าภาพรวมจังหวัด"
+              onClick={() => go(authUser.role === 'admin' ? 'admin' : 'overview')}
+              title={
+                authUser.role === 'admin'
+                  ? 'กลับหน้าศูนย์บำรุงรักษาระบบ'
+                  : 'กลับหน้าภาพรวมจังหวัด'
+              }
             >
               <BrandMark size={34} />
               {!desktopCollapsed && (
                 <div className="brand-text-group">
                   <span className="brand-title">PM2.5 {ENV.province.nameTh}</span>
-                  <span className="brand-subtext">ระบบปฏิบัติการหน่วยงาน</span>
+                  <span className="brand-subtext">
+                    {authUser.role === 'admin'
+                      ? 'ศูนย์บำรุงรักษาระบบ'
+                      : 'ระบบปฏิบัติการหน่วยงาน'}
+                  </span>
                 </div>
               )}
             </button>
@@ -411,108 +450,42 @@ export function WorkspaceSidebar({
           </div>
 
           <nav className="sidebar-nav-group">
-            {!desktopCollapsed && (
-              <div className="sidebar-group-label">เฝ้าระวังและวิเคราะห์</div>
-            )}
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activePage === 'overview' ? 'active' : ''}`}
-              onClick={() => go('overview')}
-              title="ภาพรวมจังหวัด"
-            >
-              <span className="sidebar-nav-label">
-                <LayoutGrid size={17} />
-                {!desktopCollapsed && <span>ภาพรวมจังหวัด</span>}
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activePage === 'map' ? 'active' : ''}`}
-              onClick={() => go('map')}
-              title="แผนที่เชิงพื้นที่"
-            >
-              <span className="sidebar-nav-label">
-                <MapIcon size={17} />
-                {!desktopCollapsed && <span>แผนที่เชิงพื้นที่</span>}
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activePage === 'agency' ? 'active' : ''}`}
-              onClick={() => go('agency')}
-              title="ศูนย์เฝ้าระวัง"
-            >
-              <span className="sidebar-nav-label">
-                <Activity size={17} />
-                {!desktopCollapsed && <span>ศูนย์เฝ้าระวัง</span>}
-              </span>
-              {activeAlertCount > 0 && (
-                <span className="nav-alert-badge">{activeAlertCount}</span>
-              )}
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activePage === 'gistda-history' ? 'active' : ''}`}
-              onClick={() => go('gistda-history')}
-              title="กราฟรายชม. GISTDA"
-            >
-              <span className="sidebar-nav-label">
-                <TrendingUp size={17} />
-                {!desktopCollapsed && <span>กราฟรายชม. GISTDA</span>}
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activePage === 'gistda-map-history' ? 'active' : ''}`}
-              onClick={() => go('gistda-map-history')}
-              title="แผนที่สีย้อนหลัง GISTDA"
-            >
-              <span className="sidebar-nav-label">
-                <Layers size={17} />
-                {!desktopCollapsed && <span>แผนที่สีย้อนหลัง GISTDA</span>}
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activePage === 'methodology' ? 'active' : ''}`}
-              onClick={() => go('methodology')}
-              title="ความน่าเชื่อถือ"
-            >
-              <span className="sidebar-nav-label">
-                <BookOpen size={17} />
-                {!desktopCollapsed && <span>ความน่าเชื่อถือ</span>}
-              </span>
-            </button>
-
-            {!desktopCollapsed && (
-              <div className="sidebar-group-label">ช่องทางประชาชน</div>
-            )}
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activePage === 'public' ? 'active' : ''}`}
-              onClick={() => go('public')}
-              title="หน้าสำหรับประชาชน"
-            >
-              <span className="sidebar-nav-label">
-                <Home size={17} />
-                {!desktopCollapsed && <span>หน้าสำหรับประชาชน</span>}
-              </span>
-            </button>
-
-            {authUser.role === 'admin' && (
+            {authUser.role === 'admin' ? (
               <>
                 {!desktopCollapsed && (
-                  <div className="sidebar-group-label">ผู้ดูแลระบบ</div>
+                  <div className="sidebar-group-label">บำรุงรักษาระบบ</div>
                 )}
                 <button
                   type="button"
-                  className={`sidebar-nav-item ${activePage === 'admin' ? 'active' : ''}`}
-                  onClick={() => go('admin')}
-                  title="จัดการระบบและบัญชี"
+                  className={`sidebar-nav-item ${activePage === 'admin' && adminTab === 'monitoring' ? 'active' : ''}`}
+                  onClick={() => goAdminTab('monitoring')}
+                  title="มอนิเตอร์ระบบ (4 เลเยอร์)"
                 >
                   <span className="sidebar-nav-label">
-                    <Shield size={17} />
-                    {!desktopCollapsed && <span>จัดการระบบและบัญชี</span>}
+                    <Activity size={17} />
+                    {!desktopCollapsed && <span>มอนิเตอร์ระบบ</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'admin' && adminTab === 'maintenance' ? 'active' : ''}`}
+                  onClick={() => goAdminTab('maintenance')}
+                  title="บำรุงรักษาฐานข้อมูล & ตัวเก็บข้อมูล"
+                >
+                  <span className="sidebar-nav-label">
+                    <Database size={17} />
+                    {!desktopCollapsed && <span>บำรุงรักษาฐานข้อมูล</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'admin' && adminTab === 'users' ? 'active' : ''}`}
+                  onClick={() => goAdminTab('users')}
+                  title="จัดการบัญชีผู้ใช้"
+                >
+                  <span className="sidebar-nav-label">
+                    <Users size={17} />
+                    {!desktopCollapsed && <span>จัดการบัญชีผู้ใช้</span>}
                   </span>
                 </button>
                 <button
@@ -524,6 +497,100 @@ export function WorkspaceSidebar({
                   <span className="sidebar-nav-label">
                     <Code2 size={17} />
                     {!desktopCollapsed && <span>เครื่องมือนักพัฒนา</span>}
+                  </span>
+                </button>
+
+                {!desktopCollapsed && (
+                  <div className="sidebar-group-label">ช่องทางประชาชน</div>
+                )}
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'public' ? 'active' : ''}`}
+                  onClick={() => go('public')}
+                  title="หน้าสำหรับประชาชน"
+                >
+                  <span className="sidebar-nav-label">
+                    <Home size={17} />
+                    {!desktopCollapsed && <span>หน้าสำหรับประชาชน</span>}
+                  </span>
+                </button>
+              </>
+            ) : (
+              <>
+                {!desktopCollapsed && (
+                  <div className="sidebar-group-label">เฝ้าระวังและวิเคราะห์</div>
+                )}
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'overview' ? 'active' : ''}`}
+                  onClick={() => go('overview')}
+                  title="ภาพรวมจังหวัด"
+                >
+                  <span className="sidebar-nav-label">
+                    <LayoutGrid size={17} />
+                    {!desktopCollapsed && <span>ภาพรวมจังหวัด</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'map' ? 'active' : ''}`}
+                  onClick={() => go('map')}
+                  title="แผนที่เชิงพื้นที่"
+                >
+                  <span className="sidebar-nav-label">
+                    <MapIcon size={17} />
+                    {!desktopCollapsed && <span>แผนที่เชิงพื้นที่</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'agency' ? 'active' : ''}`}
+                  onClick={() => go('agency')}
+                  title="ศูนย์เฝ้าระวัง"
+                >
+                  <span className="sidebar-nav-label">
+                    <Activity size={17} />
+                    {!desktopCollapsed && <span>ศูนย์เฝ้าระวัง</span>}
+                  </span>
+                  {activeAlertCount > 0 && (
+                    <span className="nav-alert-badge">{activeAlertCount}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'gistda-history' ? 'active' : ''}`}
+                  onClick={() => go('gistda-history')}
+                  title="กราฟรายชม. GISTDA"
+                >
+                  <span className="sidebar-nav-label">
+                    <TrendingUp size={17} />
+                    {!desktopCollapsed && <span>กราฟรายชม. GISTDA</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'methodology' ? 'active' : ''}`}
+                  onClick={() => go('methodology')}
+                  title="ความน่าเชื่อถือ"
+                >
+                  <span className="sidebar-nav-label">
+                    <BookOpen size={17} />
+                    {!desktopCollapsed && <span>ความน่าเชื่อถือ</span>}
+                  </span>
+                </button>
+
+                {!desktopCollapsed && (
+                  <div className="sidebar-group-label">ช่องทางประชาชน</div>
+                )}
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'public' ? 'active' : ''}`}
+                  onClick={() => go('public')}
+                  title="หน้าสำหรับประชาชน"
+                >
+                  <span className="sidebar-nav-label">
+                    <Home size={17} />
+                    {!desktopCollapsed && <span>หน้าสำหรับประชาชน</span>}
                   </span>
                 </button>
               </>
@@ -560,6 +627,7 @@ export function WorkspaceSidebar({
 
 export function WorkspaceTopbar({
   activePage,
+  authUser,
   source,
   datetimeThai,
   health,
@@ -572,6 +640,7 @@ export function WorkspaceTopbar({
 }: Pick<
   WorkspaceShellNavProps,
   | 'activePage'
+  | 'authUser'
   | 'source'
   | 'datetimeThai'
   | 'health'
@@ -604,16 +673,27 @@ export function WorkspaceTopbar({
           <div style={{ minWidth: 0 }}>
             <h1 className="brand-title truncate">{PAGE_TITLES[activePage]}</h1>
             <div className="brand-subtitle tabular-nums">
-              <StatusBadge tone={source === 'live-gistda' ? 'success' : 'warning'}>
-                {source === 'live-gistda'
-                  ? 'ข้อมูลสด GISTDA'
-                  : 'ข้อมูลบันทึกล่าสุด (สำรอง)'}
-              </StatusBadge>
-              {datetimeThai?.timeThai && <span>• {datetimeThai.timeThai}</span>}
-              {health?.isStale && (
-                <StatusBadge tone="warning" dot={false}>
-                  ไม่อัปเดตเกิน 2 ชม.
-                </StatusBadge>
+              {authUser.role === 'admin' ? (
+                <>
+                  <StatusBadge tone="info" dot={false}>
+                    โหมดบำรุงรักษาระบบ
+                  </StatusBadge>
+                  <span>• Infrastructure &amp; Docker</span>
+                </>
+              ) : (
+                <>
+                  <StatusBadge tone={source === 'live-gistda' ? 'success' : 'warning'}>
+                    {source === 'live-gistda'
+                      ? 'ข้อมูลสด GISTDA'
+                      : 'ข้อมูลบันทึกล่าสุด (สำรอง)'}
+                  </StatusBadge>
+                  {datetimeThai?.timeThai && <span>• {datetimeThai.timeThai}</span>}
+                  {health?.isStale && (
+                    <StatusBadge tone="warning" dot={false}>
+                      ไม่อัปเดตเกิน 2 ชม.
+                    </StatusBadge>
+                  )}
+                </>
               )}
             </div>
           </div>

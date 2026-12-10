@@ -1,8 +1,14 @@
+import fs from 'node:fs'
 import { Router } from 'express'
 import { SERVER_ENV } from '../config/env.js'
 import { getDb } from '../db/database.js'
 import { requireAuth, requireRole, type UserRole } from '../middleware/auth.js'
 import { runCollectionCycle } from '../services/collectorService.js'
+import { getApplicationMetrics } from '../services/monitoring/appTelemetryService.js'
+import { getContainersMetrics } from '../services/monitoring/dockerMonitorService.js'
+import { getDependenciesMetrics } from '../services/monitoring/dependencyMonitorService.js'
+import { getInfrastructureMetrics } from '../services/monitoring/infraMonitorService.js'
+import { getMonitoringOverview } from '../services/monitoring/overviewService.js'
 import { hashPassword } from '../utils/password.js'
 
 export const adminRouter = Router()
@@ -160,6 +166,182 @@ adminRouter.post('/collect-now', async (_req, res) => {
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Collector failed',
+    })
+  }
+})
+
+// ==========================================
+// 4-Layer System Monitoring Endpoints
+// ==========================================
+adminRouter.get('/monitoring/overview', async (_req, res) => {
+  try {
+    const overview = await getMonitoringOverview()
+    res.json(overview)
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถอ่านสรุปสถานะระบบได้',
+    })
+  }
+})
+
+adminRouter.get('/monitoring/infrastructure', (_req, res) => {
+  try {
+    res.json(getInfrastructureMetrics())
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถอ่านเมทริกซ์โครงสร้างพื้นฐานได้',
+    })
+  }
+})
+
+adminRouter.get('/monitoring/containers', async (req, res) => {
+  try {
+    const force = req.query.refresh === '1'
+    res.json(await getContainersMetrics(force))
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถตรวจสอบสถานะ Docker Containers ได้',
+    })
+  }
+})
+
+adminRouter.get('/monitoring/application', (_req, res) => {
+  try {
+    res.json(getApplicationMetrics())
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถอ่านข้อมูล Application Telemetry ได้',
+    })
+  }
+})
+
+adminRouter.get('/monitoring/dependencies', async (req, res) => {
+  try {
+    const force = req.query.refresh === '1'
+    res.json(await getDependenciesMetrics(force))
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถตรวจสอบฐานข้อมูลและบริการภายนอกได้',
+    })
+  }
+})
+
+// ==========================================
+// Database Maintenance Actions
+// ==========================================
+adminRouter.post('/maintenance/wal-checkpoint', (_req, res) => {
+  try {
+    const db = getDb()
+    const row = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as
+      | { busy?: number; log?: number; checkpointed?: number }
+      | undefined
+    const safeSize = (p: string) => {
+      try {
+        return fs.statSync(p).size
+      } catch {
+        return 0
+      }
+    }
+    res.json({
+      ok: true,
+      busy: Number(row?.busy ?? 0),
+      logFrames: Number(row?.log ?? 0),
+      checkpointedFrames: Number(row?.checkpointed ?? 0),
+      dbBytes: safeSize(SERVER_ENV.dbPath),
+      walBytes: safeSize(`${SERVER_ENV.dbPath}-wal`),
+    })
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error ? err.message : 'ไม่สามารถทำ WAL Checkpoint ได้',
+    })
+  }
+})
+
+adminRouter.post('/maintenance/prune', (req, res) => {
+  const rawDays = Number(
+    (req.body as { retentionDays?: number } | undefined)?.retentionDays ?? 30
+  )
+  if (!Number.isFinite(rawDays) || rawDays < 7 || rawDays > 365) {
+    res.status(400).json({
+      error: 'กรุณาระบุจำนวนวันเก็บรักษา (retentionDays) ระหว่าง 7 ถึง 365 วัน',
+    })
+    return
+  }
+
+  const retentionDays = Math.floor(rawDays)
+  const modifier = `-${retentionDays} days`
+  const db = getDb()
+  db.exec('BEGIN')
+  try {
+    const mRes = db
+      .prepare(
+        `DELETE FROM app_metrics_snapshots WHERE recorded_at < datetime('now', ?)`
+      )
+      .run(modifier)
+    const cRes = db
+      .prepare(
+        `DELETE FROM collector_runs WHERE finished_at < datetime('now', ?)`
+      )
+      .run(modifier)
+    const aRes = db
+      .prepare(
+        `DELETE FROM alert_logs WHERE acknowledged_at IS NOT NULL AND triggered_at < datetime('now', ?)`
+      )
+      .run(modifier)
+    db.exec('COMMIT')
+
+    res.json({
+      ok: true,
+      retentionDays,
+      deleted: {
+        metricsRows: Number(mRes.changes),
+        collectorRuns: Number(cRes.changes),
+        alertLogs: Number(aRes.changes),
+      },
+    })
+  } catch (err) {
+    db.exec('ROLLBACK')
+    res.status(500).json({
+      error:
+        err instanceof Error ? err.message : 'ไม่สามารถล้างข้อมูลเก่าได้',
+    })
+  }
+})
+
+adminRouter.post('/maintenance/integrity-check', (_req, res) => {
+  try {
+    const db = getDb()
+    const t0 = performance.now()
+    const row = db.prepare('PRAGMA integrity_check').get() as
+      | { integrity_check?: string }
+      | undefined
+    const durationMs = Number((performance.now() - t0).toFixed(2))
+    const result = String(row?.integrity_check ?? 'unknown')
+    res.json({
+      ok: result.toLowerCase() === 'ok',
+      result,
+      durationMs,
+    })
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error ? err.message : 'ไม่สามารถตรวจความสมบูรณ์ฐานข้อมูลได้',
     })
   }
 })

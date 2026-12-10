@@ -51,9 +51,12 @@ import type {
 import { getGeometryCentroid } from './utils/geo'
 import {
   buildHashRoute,
+  getDefaultWorkspacePage,
   parseHashRoute,
+  parseMapRouteParams,
   resolveAccessiblePage,
   syncHashParams,
+  type MapRouteState,
 } from './utils/urlState'
 
 // Role-Isolated Lazy Chunks: Public portal never downloads Leaflet, Agency, or Admin code
@@ -92,11 +95,27 @@ const GistdaHistoryPage = lazy(() =>
     default: m.GistdaHistoryPage,
   }))
 )
-const GistdaMapHistoryPage = lazy(() =>
-  import('./pages/GistdaMapHistoryPage').then((m) => ({
-    default: m.GistdaMapHistoryPage,
-  }))
-)
+
+function buildMapQueryParams(
+  sel: LocationSelection,
+  routeState: MapRouteState
+): Record<string, string | number | null | undefined> {
+  if (routeState.mode === 'history') {
+    return {
+      source: 'gistda',
+      mode: 'history',
+      range: routeState.range,
+      dt: routeState.dt,
+      amphoe: sel.amphoeId,
+      tambon: sel.tambonId,
+    }
+  }
+  return {
+    source: routeState.source !== 'all' ? routeState.source : undefined,
+    amphoe: sel.amphoeId,
+    tambon: sel.tambonId,
+  }
+}
 
 const THEME_STORAGE_KEY = 'sisaket_pm25_theme'
 
@@ -122,7 +141,13 @@ export function App() {
   const [loginOpen, setLoginOpen] = useState<boolean>(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState<boolean>(false)
   const [sessionMessage, setSessionMessage] = useState<string | null>(null)
-  const [intendedPage, setIntendedPage] = useState<AppPage | null>(null)
+  const [intendedPage, setIntendedPage] = useState<AppPage | null>(() =>
+    initialRoute.page !== 'public' &&
+    initialRoute.page !== 'learn' &&
+    initialRoute.page !== 'methodology'
+      ? initialRoute.page
+      : null
+  )
 
   const [activePage, setActivePage] = useState<AppPage>(initialRoute.page)
   const activePageRef = useRef<AppPage>(activePage)
@@ -138,9 +163,14 @@ export function App() {
   const [agencyTab, setAgencyTab] = useState<'alerts' | 'history' | 'hotspots'>(
     (initialRoute.params.tab as 'alerts' | 'history' | 'hotspots') || 'alerts'
   )
-  const [adminTab, setAdminTab] = useState<'users' | 'system'>(
-    (initialRoute.params.tab as 'users' | 'system') || 'users'
+  const [adminTab, setAdminTab] = useState<'monitoring' | 'maintenance' | 'users'>(
+    initialRoute.params.tab === 'maintenance' || initialRoute.params.tab === 'users'
+      ? initialRoute.params.tab
+      : 'monitoring'
   )
+  const adminTabRef = useRef(adminTab)
+  adminTabRef.current = adminTab
+  const [adminRefreshKey, setAdminRefreshKey] = useState(0)
   const [gistdaFilter, setGistdaFilter] = useState<{
     level: AdminLevel
     area: string
@@ -158,18 +188,11 @@ export function App() {
         ? initialRoute.params.range
         : '48h',
   }))
-  const [gistdaMapFilter, setGistdaMapFilter] = useState<{
-    range: GistdaHourlyRange
-    dt: string
-  }>(() => ({
-    range:
-      initialRoute.params.range === '24h' ||
-      initialRoute.params.range === '7d' ||
-      initialRoute.params.range === 'all'
-        ? initialRoute.params.range
-        : '48h',
-    dt: initialRoute.params.dt ?? '',
-  }))
+  const [mapRouteState, setMapRouteState] = useState<MapRouteState>(() =>
+    parseMapRouteParams(initialRoute.params)
+  )
+  const mapRouteStateRef = useRef<MapRouteState>(mapRouteState)
+  mapRouteStateRef.current = mapRouteState
 
   const [dataset, setDataset] = useState<SisaketDataset | null>(null)
   const [geoData, setGeoData] = useState<SisaketGeoData | null>(null)
@@ -198,6 +221,8 @@ export function App() {
     tambonId: initialRoute.params.tambon ? Number(initialRoute.params.tambon) : null,
     searchQuery: '',
   })
+  const selectionRef = useRef<LocationSelection>(selection)
+  selectionRef.current = selection
 
   // Apply theme attribute to root HTML
   useEffect(() => {
@@ -237,7 +262,16 @@ export function App() {
         setAuthUser(res.user)
         const parsed = parseHashRoute(window.location.hash)
         const resolved = resolveAccessiblePage(parsed.page, res.user)
-        setActivePage(resolved.page === 'public' && window.location.hash === '' ? 'overview' : resolved.page)
+        const nextPage =
+          resolved.page === 'public' && window.location.hash === ''
+            ? getDefaultWorkspacePage(res.user)
+            : resolved.page
+        setActivePage(nextPage)
+        if (nextPage === 'map' && window.location.hash.startsWith('#/gistda-map-history')) {
+          const nextMapState = parseMapRouteParams(parsed.params)
+          setMapRouteState(nextMapState)
+          syncHashParams('map', buildMapQueryParams(selectionRef.current, nextMapState))
+        }
       })
       .catch((err) => {
         if (isAbortError(err)) return
@@ -262,11 +296,16 @@ export function App() {
         window.location.hash = buildHashRoute('public', { area: publicAreaCode })
       } else if (page === 'learn') {
         window.location.hash = buildHashRoute('learn', { topic: learnTopic })
-      } else if (page === 'map' || page === 'overview') {
-        window.location.hash = buildHashRoute(page, {
+      } else if (page === 'overview') {
+        window.location.hash = buildHashRoute('overview', {
           amphoe: selection.amphoeId,
           tambon: selection.tambonId,
         })
+      } else if (page === 'map') {
+        window.location.hash = buildHashRoute(
+          'map',
+          buildMapQueryParams(selection, mapRouteState)
+        )
       } else if (page === 'agency') {
         window.location.hash = buildHashRoute('agency', { tab: agencyTab })
       } else if (page === 'gistda-history') {
@@ -275,13 +314,8 @@ export function App() {
           area: gistdaFilter.area,
           range: gistdaFilter.range,
         })
-      } else if (page === 'gistda-map-history') {
-        window.location.hash = buildHashRoute('gistda-map-history', {
-          range: gistdaMapFilter.range,
-          dt: gistdaMapFilter.dt,
-        })
       } else if (page === 'admin') {
-        window.location.hash = buildHashRoute('admin', { tab: adminTab })
+        window.location.hash = buildHashRoute('admin', { tab: adminTabRef.current })
       } else {
         window.location.hash = buildHashRoute(page)
       }
@@ -290,12 +324,10 @@ export function App() {
       authUser,
       publicAreaCode,
       learnTopic,
-      selection.amphoeId,
-      selection.tambonId,
+      selection,
+      mapRouteState,
       agencyTab,
       gistdaFilter,
-      gistdaMapFilter,
-      adminTab,
     ]
   )
 
@@ -309,6 +341,14 @@ export function App() {
         parsed.page !== 'methodology'
       ) {
         setIntendedPage(parsed.page)
+        if (parsed.page === 'map') {
+          setMapRouteState(parseMapRouteParams(parsed.params))
+          setSelection((prev) => ({
+            ...prev,
+            amphoeId: parsed.params.amphoe ? Number(parsed.params.amphoe) : null,
+            tambonId: parsed.params.tambon ? Number(parsed.params.tambon) : null,
+          }))
+        }
         setLoginOpen(true)
         setActivePage('public')
         return
@@ -319,12 +359,32 @@ export function App() {
       } else if (parsed.page === 'learn') {
         const t = parsed.params.topic
         setLearnTopic(t === 'wind' || t === 'daynight' ? t : 'pm')
-      } else if (parsed.page === 'map' || parsed.page === 'overview') {
+      } else if (parsed.page === 'overview') {
         setSelection((prev) => ({
           ...prev,
           amphoeId: parsed.params.amphoe ? Number(parsed.params.amphoe) : null,
           tambonId: parsed.params.tambon ? Number(parsed.params.tambon) : null,
         }))
+      } else if (parsed.page === 'map') {
+        const nextSel: LocationSelection = {
+          ...selectionRef.current,
+          amphoeId: parsed.params.amphoe ? Number(parsed.params.amphoe) : null,
+          tambonId: parsed.params.tambon ? Number(parsed.params.tambon) : null,
+        }
+        const nextMapState = parseMapRouteParams(parsed.params)
+        setSelection(nextSel)
+        setMapRouteState(nextMapState)
+        if (window.location.hash.startsWith('#/gistda-map-history')) {
+          syncHashParams('map', buildMapQueryParams(nextSel, nextMapState))
+        }
+      } else if (parsed.page === 'agency') {
+        const t = parsed.params.tab
+        setAgencyTab(t === 'history' || t === 'hotspots' ? t : 'alerts')
+      } else if (parsed.page === 'admin') {
+        const t = parsed.params.tab
+        setAdminTab(
+          t === 'maintenance' || t === 'users' ? t : 'monitoring'
+        )
       } else if (parsed.page === 'gistda-history') {
         const lv =
           parsed.params.level === 'amphoe' || parsed.params.level === 'tambon'
@@ -340,17 +400,6 @@ export function App() {
           level: lv,
           area: parsed.params.area ?? '',
           range: rg,
-        })
-      } else if (parsed.page === 'gistda-map-history') {
-        const rg =
-          parsed.params.range === '24h' ||
-          parsed.params.range === '7d' ||
-          parsed.params.range === 'all'
-            ? parsed.params.range
-            : '48h'
-        setGistdaMapFilter({
-          range: rg,
-          dt: parsed.params.dt ?? '',
         })
       }
     }
@@ -375,23 +424,29 @@ export function App() {
     []
   )
 
-  const handleGistdaMapFilterChange = useCallback(
-    (next: { range: GistdaHourlyRange; dt: string }) => {
-      setGistdaMapFilter((prev) =>
-        prev.range === next.range && prev.dt === next.dt ? prev : next
-      )
-      if (activePageRef.current === 'gistda-map-history') {
-        syncHashParams('gistda-map-history', next)
-      }
-    },
-    []
-  )
+  const handleMapUrlStateChange = useCallback((next: MapRouteState) => {
+    mapRouteStateRef.current = next
+    setMapRouteState((prev) =>
+      prev.source === next.source &&
+      prev.mode === next.mode &&
+      prev.range === next.range &&
+      prev.dt === next.dt
+        ? prev
+        : next
+    )
+    if (activePageRef.current === 'map') {
+      syncHashParams('map', buildMapQueryParams(selectionRef.current, next))
+    }
+  }, [])
 
   const handleChangeSelection = useCallback(
     (next: LocationSelection) => {
+      selectionRef.current = next
       setSelection(next)
-      if (activePage === 'map' || activePage === 'overview') {
-        syncHashParams(activePage, {
+      if (activePage === 'map') {
+        syncHashParams('map', buildMapQueryParams(next, mapRouteStateRef.current))
+      } else if (activePage === 'overview') {
+        syncHashParams('overview', {
           amphoe: next.amphoeId,
           tambon: next.tambonId,
         })
@@ -401,7 +456,7 @@ export function App() {
   )
 
   const loadAgencySuite = useCallback(async () => {
-    if (!authUser) return
+    if (!authUser || authUser.role !== 'user') return
     setLoading(true)
     setError(null)
     setAgencyPartialError(null)
@@ -437,12 +492,39 @@ export function App() {
     }
   }, [authUser, geoData])
 
+  const loadJsonInspectorData = useCallback(async () => {
+    if (!authUser || authUser.role !== 'admin') return
+    setLoading(true)
+    setError(null)
+    try {
+      const geo = geoData ?? (await fetchSisaketGeoJson())
+      if (!geoData) setGeoData(geo)
+      const [pmData, sensorRes] = await Promise.all([
+        fetchSisaketPm25Data(),
+        fetchSisaketGroundSensors(geo),
+      ])
+      setDataset(pmData)
+      setGroundSensors(sensorRes.sites)
+      setGroundSource(sensorRes.source)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถโหลดข้อมูล JSON สำหรับตรวจสอบได้'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [authUser, geoData])
+
   useEffect(() => {
-    if (authUser && activePage !== 'public') {
+    if (authUser?.role === 'user' && activePage !== 'public' && activePage !== 'learn') {
       void loadAgencySuite()
+    } else if (authUser?.role === 'admin' && activePage === 'json' && !dataset) {
+      void loadJsonInspectorData()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authUser, activePage === 'public'])
+  }, [authUser, activePage])
 
   const focusCentroid = useMemo(() => {
     if (!geoData) {
@@ -469,7 +551,10 @@ export function App() {
   }, [geoData, activePage, selection.amphoeId, selection.tambonId])
 
   useEffect(() => {
-    if (!authUser || activePage === 'public') return
+    const needsOpenMeteo =
+      (authUser?.role === 'user' && activePage !== 'public' && activePage !== 'learn') ||
+      (authUser?.role === 'admin' && activePage === 'json')
+    if (!needsOpenMeteo) return
     let cancelled = false
     setOpenMeteoLoading(true)
     fetchOpenMeteoComparison(focusCentroid.lat, focusCentroid.lng)
@@ -488,7 +573,12 @@ export function App() {
   }, [authUser, activePage, focusCentroid.lat, focusCentroid.lng])
 
   useEffect(() => {
-    if (!authUser || (activePage !== 'overview' && activePage !== 'map')) return
+    if (
+      !authUser ||
+      authUser.role !== 'user' ||
+      (activePage !== 'overview' && activePage !== 'map')
+    )
+      return
     const target: { level: AdminLevel; areaCode: string } =
       activePage === 'map' && selection.tambonId !== null
         ? { level: 'tambon', areaCode: String(selection.tambonId) }
@@ -560,15 +650,58 @@ export function App() {
     (!authUser && activePage === 'methodology')
 
   const renderWorkspaceContent = () => {
+    const defaultHome = authUser ? getDefaultWorkspacePage(authUser) : 'public'
+
+    if (activePage === 'admin') {
+      return (
+        <RequireRole
+          user={authUser}
+          allowedRoles={['admin']}
+          onGoHome={() => handleChangePage(defaultHome)}
+        >
+          <AdminPage
+            currentUserId={authUser!.id}
+            onDataCollected={async () => {}}
+            initialTab={adminTab}
+            onTabChange={(tab) => {
+              adminTabRef.current = tab
+              setAdminTab(tab)
+              syncHashParams('admin', { tab })
+            }}
+            refreshTrigger={adminRefreshKey}
+          />
+        </RequireRole>
+      )
+    }
+
+    if (
+      authUser?.role !== 'user' &&
+      (activePage === 'overview' ||
+        activePage === 'map' ||
+        activePage === 'agency' ||
+        activePage === 'gistda-history' ||
+        activePage === 'methodology')
+    ) {
+      return (
+        <RequireRole
+          user={authUser}
+          allowedRoles={['user']}
+          onGoHome={() => handleChangePage(defaultHome)}
+        >
+          {null}
+        </RequireRole>
+      )
+    }
+
     if (loading && !dataset) {
       return (
         <LoadingSkeleton
-          variant={
-            activePage === 'map' || activePage === 'gistda-map-history'
-              ? 'map'
-              : 'workspace'
+          variant={activePage === 'map' ? 'map' : 'workspace'}
+          message={
+            authUser?.role === 'admin'
+              ? 'กำลังโหลดข้อมูล JSON สำหรับตรวจสอบ...'
+              : 'กำลังโหลดข้อมูลระบบหน่วยงานจังหวัดศรีสะเกษ...'
           }
-          message="กำลังโหลดข้อมูลระบบหน่วยงานจังหวัดศรีสะเกษ..."
         />
       )
     }
@@ -578,7 +711,11 @@ export function App() {
         <main className="page-container page-container-narrow">
           <ErrorState
             message={error}
-            onRetry={() => void loadAgencySuite()}
+            onRetry={() =>
+              void (authUser?.role === 'admin'
+                ? loadJsonInspectorData()
+                : loadAgencySuite())
+            }
             onBack={() => handleChangePage('public')}
             backLabel="กลับหน้าประชาชน"
           />
@@ -586,34 +723,13 @@ export function App() {
       )
     }
 
-    if (!dataset || !geoData) return null
-
-    if (activePage === 'admin') {
-      return (
-        <RequireRole
-          user={authUser}
-          allowedRoles={['admin']}
-          onGoHome={() => handleChangePage('overview')}
-        >
-          <AdminPage
-            currentUserId={authUser!.id}
-            onDataCollected={loadAgencySuite}
-            initialTab={adminTab}
-            onTabChange={(tab) => {
-              setAdminTab(tab)
-              syncHashParams('admin', { tab })
-            }}
-          />
-        </RequireRole>
-      )
-    }
-
     if (activePage === 'json') {
+      if (!dataset) return null
       return (
         <RequireRole
           user={authUser}
           allowedRoles={['admin']}
-          onGoHome={() => handleChangePage('overview')}
+          onGoHome={() => handleChangePage(defaultHome)}
         >
           <JsonInspectorPage
             dataset={dataset}
@@ -626,115 +742,147 @@ export function App() {
       )
     }
 
+    if (!dataset || !geoData) return null
+
     if (activePage === 'overview') {
       return (
-        <OverviewPage
-          dataset={dataset}
-          groundSensors={groundSensors}
-          openMeteo={openMeteo}
-          openMeteoLoading={openMeteoLoading}
-          gistdaForecast={gistdaForecast}
-          gistdaForecastLoading={gistdaForecastLoading}
-          selectedAmphoeId={selection.amphoeId}
-          onSelectAmphoe={(amphoeId) =>
-            handleChangeSelection({ ...selection, amphoeId, tambonId: null })
-          }
-          onOpenOnMap={({ amphoeId, tambonId }) => {
-            setSelection((prev) => ({ ...prev, amphoeId, tambonId }))
-            setActivePage('map')
-            window.location.hash = buildHashRoute('map', {
-              amphoe: amphoeId,
-              tambon: tambonId,
-            })
-          }}
-        />
+        <RequireRole
+          user={authUser}
+          allowedRoles={['user']}
+          onGoHome={() => handleChangePage(defaultHome)}
+        >
+          <OverviewPage
+            dataset={dataset}
+            groundSensors={groundSensors}
+            openMeteo={openMeteo}
+            openMeteoLoading={openMeteoLoading}
+            gistdaForecast={gistdaForecast}
+            gistdaForecastLoading={gistdaForecastLoading}
+            selectedAmphoeId={selection.amphoeId}
+            onSelectAmphoe={(amphoeId) =>
+              handleChangeSelection({ ...selection, amphoeId, tambonId: null })
+            }
+            onOpenOnMap={({ amphoeId, tambonId }) => {
+              const nextSel = { ...selectionRef.current, amphoeId, tambonId }
+              const nextMapState: MapRouteState = {
+                ...mapRouteStateRef.current,
+                mode: 'live',
+              }
+              setSelection(nextSel)
+              setMapRouteState(nextMapState)
+              setActivePage('map')
+              window.location.hash = buildHashRoute(
+                'map',
+                buildMapQueryParams(nextSel, nextMapState)
+              )
+            }}
+          />
+        </RequireRole>
       )
     }
 
     if (activePage === 'map') {
       return (
-        <MapPage
-          dataset={dataset}
-          geoData={geoData}
-          groundSensors={groundSensors}
-          groundComparison={agencyData?.groundComparison ?? null}
-          windVectors={agencyData?.windVectors ?? []}
-          hotspots={agencyData?.hotspots ?? []}
-          hotspotConfigured={agencyData?.hotspotConfig.configured ?? false}
-          openMeteo={openMeteo}
-          openMeteoLoading={openMeteoLoading}
-          gistdaForecast={gistdaForecast}
-          gistdaForecastLoading={gistdaForecastLoading}
-          selection={selection}
-          onChangeSelection={handleChangeSelection}
-        />
+        <RequireRole
+          user={authUser}
+          allowedRoles={['user']}
+          onGoHome={() => handleChangePage(defaultHome)}
+        >
+          <MapPage
+            dataset={dataset}
+            geoData={geoData}
+            groundSensors={groundSensors}
+            groundComparison={agencyData?.groundComparison ?? null}
+            windVectors={agencyData?.windVectors ?? []}
+            hotspots={agencyData?.hotspots ?? []}
+            hotspotConfigured={agencyData?.hotspotConfig.configured ?? false}
+            openMeteo={openMeteo}
+            openMeteoLoading={openMeteoLoading}
+            gistdaForecast={gistdaForecast}
+            gistdaForecastLoading={gistdaForecastLoading}
+            selection={selection}
+            onChangeSelection={handleChangeSelection}
+            initialMapSource={mapRouteState.source}
+            initialTimeMode={mapRouteState.mode}
+            initialHistoryRange={mapRouteState.range}
+            initialHistoryDt={mapRouteState.dt}
+            onMapUrlStateChange={handleMapUrlStateChange}
+            onOpenLineChart={({ level, area, range }) => {
+              setGistdaFilter({ level, area, range })
+              setActivePage('gistda-history')
+              window.location.hash = buildHashRoute('gistda-history', {
+                level,
+                area,
+                range,
+              })
+            }}
+          />
+        </RequireRole>
       )
     }
 
     if (activePage === 'agency') {
       return (
-        <AgencyToolsPage
-          agencyData={agencyData}
-          onRefreshAgency={loadAgencySuite}
-          initialTab={agencyTab}
-          onTabChange={(tab) => {
-            setAgencyTab(tab)
-            syncHashParams('agency', { tab })
-          }}
-        />
+        <RequireRole
+          user={authUser}
+          allowedRoles={['user']}
+          onGoHome={() => handleChangePage(defaultHome)}
+        >
+          <AgencyToolsPage
+            agencyData={agencyData}
+            onRefreshAgency={loadAgencySuite}
+            initialTab={agencyTab}
+            onTabChange={(tab) => {
+              setAgencyTab(tab)
+              syncHashParams('agency', { tab })
+            }}
+          />
+        </RequireRole>
       )
     }
 
     if (activePage === 'gistda-history') {
       return (
-        <GistdaHistoryPage
-          dataset={dataset}
-          initialLevel={gistdaFilter.level}
-          initialAreaCode={gistdaFilter.area || undefined}
-          initialRange={gistdaFilter.range}
-          onFilterChange={handleGistdaFilterChange}
-        />
-      )
-    }
-
-    if (activePage === 'gistda-map-history') {
-      return (
-        <GistdaMapHistoryPage
-          geoData={geoData}
-          initialRange={gistdaMapFilter.range}
-          initialRecordedAt={gistdaMapFilter.dt || undefined}
-          onFilterChange={handleGistdaMapFilterChange}
-          onOpenLineChart={({ level, area, range }) => {
-            setGistdaFilter({ level, area, range })
-            setActivePage('gistda-history')
-            window.location.hash = buildHashRoute('gistda-history', {
-              level,
-              area,
-              range,
-            })
-          }}
-        />
+        <RequireRole
+          user={authUser}
+          allowedRoles={['user']}
+          onGoHome={() => handleChangePage(defaultHome)}
+        >
+          <GistdaHistoryPage
+            dataset={dataset}
+            initialLevel={gistdaFilter.level}
+            initialAreaCode={gistdaFilter.area || undefined}
+            initialRange={gistdaFilter.range}
+            onFilterChange={handleGistdaFilterChange}
+          />
+        </RequireRole>
       )
     }
 
     return (
-      <MethodologyPage
-        dataset={dataset}
-        groundSensors={groundSensors}
-        groundSource={groundSource}
-        groundComparison={agencyData?.groundComparison ?? null}
-        openMeteo={openMeteo}
-        openMeteoLoading={openMeteoLoading}
-        windVectors={agencyData?.windVectors ?? []}
-        hotspotSummary={{
-          configured: agencyData?.hotspotConfig.configured ?? false,
-          source: agencyData?.hotspotConfig.source ?? 'VIIRS_SNPP_NRT',
-          bbox: agencyData?.hotspotConfig.bbox ?? '103.8,14.2,105.1,15.6',
-          recentCount: agencyData?.hotspots.length ?? 0,
-        }}
-        userRole={authUser?.role ?? null}
-        onNavigate={handleChangePage}
-      />
+      <RequireRole
+        user={authUser}
+        allowedRoles={['user']}
+        onGoHome={() => handleChangePage(defaultHome)}
+      >
+        <MethodologyPage
+          dataset={dataset}
+          groundSensors={groundSensors}
+          groundSource={groundSource}
+          groundComparison={agencyData?.groundComparison ?? null}
+          openMeteo={openMeteo}
+          openMeteoLoading={openMeteoLoading}
+          windVectors={agencyData?.windVectors ?? []}
+          hotspotSummary={{
+            configured: agencyData?.hotspotConfig.configured ?? false,
+            source: agencyData?.hotspotConfig.source ?? 'VIIRS_SNPP_NRT',
+            bbox: agencyData?.hotspotConfig.bbox ?? '103.8,14.2,105.1,15.6',
+            recentCount: agencyData?.hotspots.length ?? 0,
+          }}
+          userRole={authUser?.role ?? null}
+          onNavigate={handleChangePage}
+        />
+      </RequireRole>
     )
   }
 
@@ -752,7 +900,9 @@ export function App() {
               setSessionMessage(null)
               setLoginOpen(true)
             }}
-            onEnterWorkspace={() => handleChangePage('overview')}
+            onEnterWorkspace={() =>
+              handleChangePage(authUser ? getDefaultWorkspacePage(authUser) : 'overview')
+            }
           />
 
           {activePage === 'learn' ? (
@@ -820,9 +970,7 @@ export function App() {
       ) : (
         <div
           className={`workspace-shell ${
-            activePage === 'map' || activePage === 'gistda-map-history'
-              ? 'app-shell-map'
-              : ''
+            activePage === 'map' ? 'app-shell-map' : ''
           }`}
         >
           <WorkspaceSidebar
@@ -831,6 +979,13 @@ export function App() {
             authUser={authUser!}
             onLogout={() => setLogoutConfirmOpen(true)}
             activeAlertCount={agencyData?.activeAlertCount ?? 0}
+            adminTab={adminTab}
+            onSelectAdminTab={(tab) => {
+              adminTabRef.current = tab
+              setAdminTab(tab)
+              setActivePage('admin')
+              window.location.hash = buildHashRoute('admin', { tab })
+            }}
             mobileSidebarOpen={mobileSidebarOpen}
             onToggleMobileSidebar={setMobileSidebarOpen}
             desktopCollapsed={desktopCollapsed}
@@ -840,11 +995,18 @@ export function App() {
           <div className="workspace-main">
             <WorkspaceTopbar
               activePage={activePage}
+              authUser={authUser!}
               source={dataset?.source}
               datetimeThai={dataset?.datetimeThai}
               health={dataset?.health}
               loading={loading}
-              onRefresh={() => void loadAgencySuite()}
+              onRefresh={() => {
+                if (authUser?.role === 'admin') {
+                  setAdminRefreshKey((k) => k + 1)
+                } else {
+                  void loadAgencySuite()
+                }
+              }}
               theme={theme}
               onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
               mobileSidebarOpen={mobileSidebarOpen}
@@ -863,11 +1025,7 @@ export function App() {
             <Suspense
               fallback={
                 <LoadingSkeleton
-                  variant={
-                    activePage === 'map' || activePage === 'gistda-map-history'
-                      ? 'map'
-                      : 'workspace'
-                  }
+                  variant={activePage === 'map' ? 'map' : 'workspace'}
                   message="กำลังเปิดหน้าจอ..."
                 />
               }
@@ -890,11 +1048,25 @@ export function App() {
           setAuthUser(user)
           setLoginOpen(false)
           setSessionMessage(null)
-          const target = intendedPage ?? 'overview'
+          const fallback = getDefaultWorkspacePage(user)
+          const target = intendedPage ?? fallback
           setIntendedPage(null)
           const resolved = resolveAccessiblePage(target, user)
-          setActivePage(resolved.page)
-          window.location.hash = buildHashRoute(resolved.page)
+          const nextPage =
+            resolved.restricted || resolved.page === 'public'
+              ? fallback
+              : resolved.page
+          setActivePage(nextPage)
+          if (nextPage === 'map') {
+            window.location.hash = buildHashRoute(
+              'map',
+              buildMapQueryParams(selectionRef.current, mapRouteStateRef.current)
+            )
+          } else if (nextPage === 'admin') {
+            window.location.hash = buildHashRoute('admin', { tab: adminTab })
+          } else {
+            window.location.hash = buildHashRoute(nextPage)
+          }
         }}
       />
       <ConfirmDialog

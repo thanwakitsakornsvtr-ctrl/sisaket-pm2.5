@@ -1,6 +1,12 @@
 import { useState } from 'react'
-import { ChevronDown, Layers, Maximize2, SlidersHorizontal, ZoomIn } from 'lucide-react'
-import type { AmphoePm25, MapSourceMode } from '../../../types/pm25'
+import { ChevronDown, Clock, Layers, Maximize2, SlidersHorizontal, ZoomIn } from 'lucide-react'
+import type {
+  AmphoePm25,
+  DensityStyleMode,
+  HotspotTimeWindow,
+  MapSourceMode,
+} from '../../../types/pm25'
+import { HOTSPOT_TIME_WINDOWS } from '../../../utils/hotspot'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 
 export type BoundaryMode = 'auto' | 'amphoe' | 'tambon'
@@ -24,8 +30,16 @@ interface MapControlHudProps {
   showHotspots: boolean
   onToggleHotspots: (checked: boolean) => void
   hotspotCount: number
+  totalHotspotCount?: number
   hotspotConfigured: boolean
+  hotspotWindow: HotspotTimeWindow
+  onChangeHotspotWindow: (window: HotspotTimeWindow) => void
   mapSource: MapSourceMode
+  historyMode?: boolean
+  densityMode: DensityStyleMode
+  onChangeDensityMode: (mode: DensityStyleMode) => void
+  fillOpacity: number
+  onChangeFillOpacity: (opacity: number) => void
 }
 
 export function MapControlHud({
@@ -47,8 +61,16 @@ export function MapControlHud({
   showHotspots,
   onToggleHotspots,
   hotspotCount,
+  totalHotspotCount,
   hotspotConfigured,
+  hotspotWindow,
+  onChangeHotspotWindow,
   mapSource,
+  historyMode = false,
+  densityMode,
+  onChangeDensityMode,
+  fillOpacity,
+  onChangeFillOpacity,
 }: MapControlHudProps) {
   const [layersOpen, setLayersOpen] = useState(false)
 
@@ -56,6 +78,9 @@ export function MapControlHud({
     (showSensors ? 1 : 0) +
     (showWind && windCount > 0 ? 1 : 0) +
     (showHotspots ? 1 : 0)
+
+  const showChoroplethControls =
+    historyMode || mapSource === 'all' || mapSource === 'gistda'
 
   return (
     <div className="map-hud-top-left">
@@ -106,6 +131,91 @@ export function MapControlHud({
           </button>
         </div>
 
+        {showChoroplethControls && (
+          <>
+            <div className="level-tabs" role="group" aria-label="รูปแบบการลงสีแผนที่">
+              <button
+                type="button"
+                className={`level-tab ${densityMode === 'density' ? 'active' : ''}`}
+                style={{ flex: 1, minHeight: '30px', fontSize: '0.78rem', padding: '0 8px' }}
+                onClick={() => onChangeDensityMode('density')}
+              >
+                ความหนาแน่นสี
+              </button>
+              <button
+                type="button"
+                className={`level-tab ${densityMode === 'aqi' ? 'active' : ''}`}
+                style={{ flex: 1, minHeight: '30px', fontSize: '0.78rem', padding: '0 8px' }}
+                onClick={() => onChangeDensityMode('aqi')}
+              >
+                เกณฑ์ 5 ระดับ
+              </button>
+            </div>
+
+            <div className="gistda-map-opacity-row">
+              <label
+                htmlFor="gistda-map-opacity"
+                className="subtle-meta"
+                style={{ fontSize: '0.76rem' }}
+              >
+                ความทึบสี Overlay ({Math.round(fillOpacity * 100)}%)
+              </label>
+              <input
+                id="gistda-map-opacity"
+                type="range"
+                min={0.3}
+                max={0.9}
+                step={0.05}
+                value={fillOpacity}
+                onChange={(e) => onChangeFillOpacity(Number(e.target.value))}
+                className="learn-range-input"
+                style={{ maxWidth: '115px' }}
+              />
+            </div>
+          </>
+        )}
+
+            {!historyMode &&
+              (mapSource === 'nasa-firms' ||
+                (mapSource === 'all' && showHotspots && (totalHotspotCount ?? hotspotCount) > 0)) && (
+                <div className="map-hotspot-window-row">
+                  <label
+                    htmlFor="map-hotspot-window"
+                    className="subtle-meta"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Clock size={12} style={{ color: '#dc2626' }} />
+                    ช่วงจุดความร้อน ({hotspotCount}
+                    {totalHotspotCount !== undefined && totalHotspotCount !== hotspotCount
+                      ? `/${totalHotspotCount}`
+                      : ''}{' '}
+                    จุด)
+                  </label>
+                  <select
+                    id="map-hotspot-window"
+                    className="filter-select tabular-nums"
+                    style={{ width: 'auto', minHeight: '28px', fontSize: '0.76rem', padding: '2px 24px 2px 8px' }}
+                    value={hotspotWindow}
+                    onChange={(e) =>
+                      onChangeHotspotWindow(e.target.value as HotspotTimeWindow)
+                    }
+                  >
+                    {HOTSPOT_TIME_WINDOWS.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
         <select
           className="filter-select"
           style={{ minHeight: '34px', fontSize: '0.82rem' }}
@@ -144,7 +254,7 @@ export function MapControlHud({
             <ZoomIn size={13} />
             ดูระดับตำบล
           </button>
-          {mapSource === 'all' && (
+          {!historyMode && mapSource === 'all' && (
             <button
               type="button"
               className="btn btn-sm"
@@ -158,9 +268,17 @@ export function MapControlHud({
           )}
         </div>
 
-        {mapSource === 'all' && layersOpen && (
+        {!historyMode && mapSource === 'all' && layersOpen && (
           <div className="map-layer-popover">
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', cursor: 'pointer' }}>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+              }}
+            >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
                 <input
                   type="checkbox"
@@ -175,7 +293,16 @@ export function MapControlHud({
             </label>
 
             {windCount > 0 && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
                 <input
                   type="checkbox"
                   checked={showWind}
@@ -185,7 +312,15 @@ export function MapControlHud({
               </label>
             )}
 
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', cursor: 'pointer' }}>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+              }}
+            >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
                 <input
                   type="checkbox"

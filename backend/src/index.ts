@@ -1,22 +1,32 @@
 import cors from 'cors'
 import express from 'express'
 import { SERVER_ENV } from './config/env.js'
-import { getDb } from './db/database.js'
+import { closeDb, getDb } from './db/database.js'
 import { adminRouter } from './routes/admin.routes.js'
 import { agencyRouter } from './routes/agency.routes.js'
 import { authRouter } from './routes/auth.routes.js'
 import { publicRouter } from './routes/public.routes.js'
 import { runCollectionCycle } from './services/collectorService.js'
+import {
+  appTelemetryMiddleware,
+  persistAppMetricsSnapshot,
+} from './services/monitoring/appTelemetryService.js'
 
 const app = express()
 app.use(cors())
 app.use(express.json())
+app.use(appTelemetryMiddleware)
 
 // Initialize SQLite database
 getDb()
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, time: new Date().toISOString() })
+  try {
+    getDb().prepare('SELECT 1 as ok').get()
+    res.json({ ok: true, db: true, time: new Date().toISOString() })
+  } catch {
+    res.status(503).json({ ok: false, db: false, time: new Date().toISOString() })
+  }
 })
 
 app.use('/api/auth', authRouter)
@@ -24,9 +34,9 @@ app.use('/api/public', publicRouter)
 app.use('/api/agency', agencyRouter)
 app.use('/api/admin', adminRouter)
 
-const server = app.listen(SERVER_ENV.port, '127.0.0.1', () => {
+const server = app.listen(SERVER_ENV.port, SERVER_ENV.host, () => {
   console.log(
-    `Sisaket PM2.5 Backend listening on http://127.0.0.1:${SERVER_ENV.port}`
+    `Sisaket PM2.5 Backend listening on http://${SERVER_ENV.host}:${SERVER_ENV.port}`
   )
 })
 
@@ -98,9 +108,18 @@ const checkTimer = setInterval(() => {
   void checkAndCollect('tick')
 }, 15 * 60 * 1000)
 
+// Snapshot application latency & infra metrics every 5 minutes for trend charts
+const metricsTimer = setInterval(() => {
+  persistAppMetricsSnapshot()
+}, 5 * 60 * 1000)
+
 const shutdown = () => {
   clearInterval(checkTimer)
-  server.close(() => process.exit(0))
+  clearInterval(metricsTimer)
+  server.close(() => {
+    closeDb()
+    process.exit(0)
+  })
 }
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)

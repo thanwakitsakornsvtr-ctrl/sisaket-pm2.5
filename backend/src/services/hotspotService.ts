@@ -5,6 +5,8 @@ import { locatePointInSisaket } from '../utils/geo.js'
 
 export type HotspotScope = 'sisaket' | 'thailand' | 'world'
 
+export type HotspotTimeWindow = '6h' | '12h' | '24h' | '48h' | '72h' | 'all'
+
 export interface HotspotItem {
   id: string
   acq_date: string
@@ -23,6 +25,7 @@ export interface HotspotItem {
 
 export interface HotspotsPageResponse {
   scope: HotspotScope
+  window: HotspotTimeWindow
   configured: boolean
   source: string
   bbox: string
@@ -35,9 +38,32 @@ export interface HotspotsPageResponse {
 }
 
 const SCOPE_CONFIG: Record<HotspotScope, { bbox: string; days: number }> = {
-  sisaket: { bbox: SERVER_ENV.nasaFirms.bbox, days: 2 },
-  thailand: { bbox: '97.3,5.6,105.7,20.5', days: 2 },
+  sisaket: { bbox: SERVER_ENV.nasaFirms.bbox, days: 3 },
+  thailand: { bbox: '97.3,5.6,105.7,20.5', days: 3 },
   world: { bbox: 'world', days: 1 },
+}
+
+const WINDOW_HOURS: Record<HotspotTimeWindow, number | null> = {
+  '6h': 6,
+  '12h': 12,
+  '24h': 24,
+  '48h': 48,
+  '72h': 72,
+  all: null,
+}
+
+export function parseHotspotTimeWindow(raw: unknown): HotspotTimeWindow {
+  const val = String(raw ?? '').trim().toLowerCase()
+  if (
+    val === '6h' ||
+    val === '12h' ||
+    val === '24h' ||
+    val === '48h' ||
+    val === '72h'
+  ) {
+    return val
+  }
+  return 'all'
 }
 
 const CACHE_TTL_MS = 5 * 60 * 1000
@@ -157,7 +183,8 @@ function parseNasaCsv(
 export async function getHotspotsByScope(
   scope: HotspotScope,
   page = 1,
-  limit = 20
+  limit = 20,
+  timeWindow: HotspotTimeWindow = 'all'
 ): Promise<HotspotsPageResponse> {
   const cfg = SCOPE_CONFIG[scope]
   const safePage = Math.max(1, Math.floor(page))
@@ -166,6 +193,7 @@ export async function getHotspotsByScope(
   if (!SERVER_ENV.nasaFirms.mapKey) {
     return {
       scope,
+      window: timeWindow,
       configured: false,
       source: SERVER_ENV.nasaFirms.source,
       bbox: cfg.bbox,
@@ -214,14 +242,24 @@ export async function getHotspotsByScope(
     scopeCache.set(scope, entry)
   }
 
-  const total = entry.items.length
+  const windowHours = WINDOW_HOURS[timeWindow]
+  const filteredItems =
+    windowHours === null
+      ? entry.items
+      : entry.items.filter((item) => {
+          const ts = Date.parse(item.acq_datetime)
+          return Number.isFinite(ts) && ts >= Date.now() - windowHours * 3600 * 1000
+        })
+
+  const total = filteredItems.length
   const totalPages = Math.max(1, Math.ceil(total / safeLimit))
   const clampedPage = Math.min(safePage, totalPages)
   const start = (clampedPage - 1) * safeLimit
-  const pagedItems = entry.items.slice(start, start + safeLimit)
+  const pagedItems = filteredItems.slice(start, start + safeLimit)
 
   return {
     scope,
+    window: timeWindow,
     configured: true,
     source: entry.source,
     bbox: cfg.bbox,

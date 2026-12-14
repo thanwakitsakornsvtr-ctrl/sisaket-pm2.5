@@ -7,6 +7,7 @@
 - `frontend/` — แอปพลิเคชัน React 19 + TypeScript + Vite 6 + Leaflet (`src/`, `public/`, `tests/`, `vite.config.ts`)
 - `backend/` — API Server Express + TypeScript + `node:sqlite` (`src/`, `data/sisaket.sqlite`)
 - `api-contract/` — สัญญา API กลางแยกตามโมดูล (`auth`, `public`, `agency`, `admin`)
+- `manuals/` — ชุดเครื่องมือสร้างคู่มือการใช้งาน PDF อัตโนมัติ (`manual-config.md`, `engine/`, `manual-spec/`, `captures/`, `reports/ui-audit-report.md` และไฟล์ PDF คู่มือแยกตามบทบาท `public` / `officer`)
 - `skills/` — มาตรฐานวิศวกรรมและสคริปต์ตรวจคุณภาพอัตโนมัติ
 
 ## แผนที่โมดูลและไฟล์สำคัญ
@@ -23,6 +24,8 @@
 | `frontend/src/components/BrandMark.tsx` | โลโก้ Vector SVG ประจำระบบ PM2.5 ศรีสะเกษ | `frontend/src/components/Navbar.tsx` |
 | `frontend/public/manifest.webmanifest` | Web App Manifest (`SSK PM2.5`) และไอคอน Add to Home Screen (`favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`) | `frontend/index.html` |
 | `frontend/src/components/ui/` | Reusable UI Primitives (`StatusBadge`, `PageState`, `SlideOverDrawer`, `ConfirmDialog`, `ErrorBoundary`) | `frontend/src/pages/` |
+| `frontend/src/components/ManualViewer.tsx` | คอมโพเนนต์แสดงสรุปขั้นตอนและฝัง PDF คู่มือประจำบทบาท | `frontend/src/pages/PublicManualPage.tsx`, `frontend/src/pages/OfficerManualPage.tsx` |
+| `frontend/public/manuals/` | ไฟล์ PDF คู่มือแยกบทบาท (`manual-public.pdf`, `manual-officer.pdf`) | `manuals/` |
 | `frontend/src/components/methodology/` | คอมโพเนนต์แผนผัง Data Pipeline (`AodModelDiagram`, `SensorCoverageDrawer`) | `frontend/src/pages/MethodologyPage.tsx` |
 | `frontend/src/components/agency/GistdaHourlyLineChart.tsx` | กราฟเส้น PM2.5 รายชั่วโมงเฉพาะข้อมูล GISTDA (Interactive Crosshair + Keyboard Nav) | `frontend/src/pages/GistdaHistoryPage.tsx` |
 | `frontend/src/pages/GistdaHistoryPage.tsx` | หน้าประวัติ PM2.5 รายชั่วโมงจาก GISTDA สำหรับบทบาทเจ้าหน้าที่ (`user`) | `frontend/src/services/agency/agencyRepository.ts` |

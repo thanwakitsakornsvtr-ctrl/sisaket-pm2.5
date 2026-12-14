@@ -23,6 +23,8 @@
 
 ## 🟠 DevOps & QA Testing (ทดสอบและตรวจสอบ)
 - **`npm test`** — ทำอะไร: รันชุดทดสอบอัตโนมัติทั้ง `frontend/tests/*.test.ts` และ `backend/tests/*.test.ts` | รันเมื่อไหร่: หลังแก้ไข Logic, Routing, Monitoring Services หรือ Tooltip Utils | ข้อควรระวัง: ใช้ Node.js v24+
+- **`node manuals/engine/cli.mjs capture --spec manuals/manual-spec/index.mjs`** — ทำอะไร: จับภาพหน้าจอด้วย Playwright พร้อมตรวจ UI/PDPA และออกรายงาน `manuals/reports/ui-audit-report.md` | รันเมื่อไหร่: เมื่อต้องการอัปเดตภาพประกอบคู่มือ | ข้อควรระวัง: ต้องรันเซิร์ฟเวอร์พอร์ต `5174` และส่ง `--playwright-path` หากไม่ได้ติดตั้ง Playwright ใน root
+- **`node manuals/engine/cli.mjs build --spec manuals/manual-spec/index.mjs --preview`** — ทำอะไร: สร้างคู่มือ PDF แบบ Two-Pass แยกบทบาท (`public` / `officer`) พร้อมภาพ Preview | รันเมื่อไหร่: หลังแก้เนื้อหาใน `manuals/manual-spec/content-*.mjs` | ข้อควรระวัง: ต้องมี `pdftotext`, `pdftoppm` และ `gs` ในเครื่อง
 - **`bash skills/frontend-architecture/scripts/audit-frontend-boundaries.sh frontend/src`** — ทำอะไร: ตรวจว่าไม่มีการยิง API ตรงใน View/Component | รันเมื่อไหร่: ก่อนปิดงาน Frontend | ข้อควรระวัง: เป้าหมายคือ 0 warnings
 - **`bash skills/ux-ui-design/scripts/audit-ui-slop.sh frontend/src`** — ทำอะไร: ตรวจ Dummy Text, `outline: none` และ `prefers-reduced-motion` | รันเมื่อไหร่: หลังแก้ CSS/UI | ข้อควรระวัง: เป้าหมายคือ 0 warnings
 - **`bash skills/continuous-documentation/scripts/audit-docs-sync.sh . --strict`** — ทำอะไร: ตรวจความครบถ้วนของเอกสารหลักและ `api-contract/` | รันเมื่อไหร่: ก่อนส่งมอบงาน | ข้อควรระวัง: รันจาก root โปรเจกต์

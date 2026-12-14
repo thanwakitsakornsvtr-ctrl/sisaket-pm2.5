@@ -74,3 +74,4 @@ npm run build:all
 - สถาปัตยกรรมระบบและ Role Isolation: [architecture.md](./architecture.md)
 - คู่มือคำสั่งทั้งหมด: [scripts.md](./scripts.md)
 - สัญญา API แยกตามโมดูล: [api-contract/README.md](./api-contract/README.md)
+- คู่มือการใช้งานระบบ (PDF แยกบทบาท `public` / `officer`): [manuals/README.md](./manuals/README.md) | รายงานตรวจ UI/PDPA: [manuals/reports/ui-audit-report.md](./manuals/reports/ui-audit-report.md)

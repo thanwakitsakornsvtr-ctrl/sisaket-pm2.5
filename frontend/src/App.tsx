@@ -82,6 +82,16 @@ const PublicLearnPage = lazy(() =>
     default: m.PublicLearnPage,
   }))
 )
+const PublicManualPage = lazy(() =>
+  import('./pages/PublicManualPage').then((m) => ({
+    default: m.PublicManualPage,
+  }))
+)
+const OfficerManualPage = lazy(() =>
+  import('./pages/OfficerManualPage').then((m) => ({
+    default: m.OfficerManualPage,
+  }))
+)
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 )
@@ -144,7 +154,8 @@ export function App() {
   const [intendedPage, setIntendedPage] = useState<AppPage | null>(() =>
     initialRoute.page !== 'public' &&
     initialRoute.page !== 'learn' &&
-    initialRoute.page !== 'methodology'
+    initialRoute.page !== 'methodology' &&
+    initialRoute.page !== 'manual'
       ? initialRoute.page
       : null
   )
@@ -285,7 +296,7 @@ export function App() {
 
   const handleChangePage = useCallback(
     (page: AppPage) => {
-      if (!authUser && page !== 'public' && page !== 'learn' && page !== 'methodology') {
+      if (!authUser && page !== 'public' && page !== 'learn' && page !== 'methodology' && page !== 'manual') {
         setIntendedPage(page)
         setSessionMessage(null)
         setLoginOpen(true)
@@ -338,7 +349,8 @@ export function App() {
         !authUserRef.current &&
         parsed.page !== 'public' &&
         parsed.page !== 'learn' &&
-        parsed.page !== 'methodology'
+        parsed.page !== 'methodology' &&
+        parsed.page !== 'manual'
       ) {
         setIntendedPage(parsed.page)
         if (parsed.page === 'map') {
@@ -647,6 +659,7 @@ export function App() {
     !authUser ||
     activePage === 'public' ||
     activePage === 'learn' ||
+    activePage === 'manual' ||
     (!authUser && activePage === 'methodology')
 
   const renderWorkspaceContent = () => {
@@ -670,6 +683,18 @@ export function App() {
             }}
             refreshTrigger={adminRefreshKey}
           />
+        </RequireRole>
+      )
+    }
+
+    if (activePage === 'agency-manual') {
+      return (
+        <RequireRole
+          user={authUser}
+          allowedRoles={['user']}
+          onGoHome={() => handleChangePage(defaultHome)}
+        >
+          <OfficerManualPage />
         </RequireRole>
       )
     }
@@ -923,6 +948,17 @@ export function App() {
                   }
                 }}
               />
+            </Suspense>
+          ) : activePage === 'manual' ? (
+            <Suspense
+              fallback={
+                <LoadingSkeleton
+                  variant="workspace"
+                  message="กำลังโหลดคู่มือการใช้งาน..."
+                />
+              }
+            >
+              <PublicManualPage />
             </Suspense>
           ) : activePage === 'methodology' ? (
             <Suspense

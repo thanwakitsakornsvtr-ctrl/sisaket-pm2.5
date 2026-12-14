@@ -8,9 +8,11 @@ import type {
 export type AppPage =
   | 'public'
   | 'learn'
+  | 'manual'
   | 'overview'
   | 'map'
   | 'agency'
+  | 'agency-manual'
   | 'gistda-history'
   | 'methodology'
   | 'admin'
@@ -31,9 +33,11 @@ export interface MapRouteState {
 const VALID_PAGES: AppPage[] = [
   'public',
   'learn',
+  'manual',
   'overview',
   'map',
   'agency',
+  'agency-manual',
   'gistda-history',
   'methodology',
   'admin',
@@ -122,6 +126,7 @@ const OFFICER_ONLY_PAGES: AppPage[] = [
   'overview',
   'map',
   'agency',
+  'agency-manual',
   'gistda-history',
 ]
 
@@ -132,7 +137,7 @@ export function getDefaultWorkspacePage(user: AuthUser): AppPage {
 }
 
 export function canAccessPage(page: AppPage, user: AuthUser | null): boolean {
-  if (page === 'public' || page === 'learn' || page === 'methodology') return true
+  if (page === 'public' || page === 'learn' || page === 'methodology' || page === 'manual') return true
   if (!user) return false
   if (ADMIN_ONLY_PAGES.includes(page)) return user.role === 'admin'
   if (OFFICER_ONLY_PAGES.includes(page)) return user.role === 'user'
@@ -143,7 +148,7 @@ export function resolveAccessiblePage(
   requested: AppPage,
   user: AuthUser | null
 ): { page: AppPage; restricted: boolean } {
-  if (requested === 'public' || requested === 'learn' || requested === 'methodology') {
+  if (requested === 'public' || requested === 'learn' || requested === 'methodology' || requested === 'manual') {
     return { page: requested, restricted: false }
   }
   if (!user) return { page: 'public', restricted: false }

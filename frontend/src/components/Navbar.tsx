@@ -4,6 +4,7 @@ import {
   BookOpen,
   Code2,
   Database,
+  FileText,
   GraduationCap,
   Home,
   LayoutGrid,
@@ -123,6 +124,15 @@ export function PublicHeader({
                 <BookOpen size={14} />
                 <span>ที่มาของข้อมูล</span>
               </button>
+              <button
+                type="button"
+                className={`public-top-nav-item ${activePage === 'manual' ? 'active' : ''}`}
+                onClick={() => onNavigate('manual')}
+                aria-current={activePage === 'manual' ? 'page' : undefined}
+              >
+                <FileText size={14} />
+                <span>คู่มือใช้งาน</span>
+              </button>
             </nav>
 
             <button
@@ -234,6 +244,14 @@ export function PublicHeader({
             <BookOpen size={17} />
             <span>ที่มาข้อมูล & ความน่าเชื่อถือ</span>
           </button>
+          <button
+            type="button"
+            className={`public-mobile-nav-item ${activePage === 'manual' ? 'active' : ''}`}
+            onClick={() => handleMobileNav('manual')}
+          >
+            <FileText size={17} />
+            <span>คู่มือการใช้งาน (PDF)</span>
+          </button>
 
           <div className="public-mobile-section-label">การแสดงผล</div>
           <button
@@ -313,9 +331,11 @@ interface WorkspaceShellNavProps {
 const PAGE_TITLES: Record<AppPage, string> = {
   public: 'มุมมองประชาชน',
   learn: 'เข้าใจค่าฝุ่น & ลม',
+  manual: 'คู่มือการใช้งานระบบ',
   overview: 'ภาพรวมจังหวัด',
   map: 'แผนที่เชิงพื้นที่ & ย้อนหลัง GIS',
   agency: 'ศูนย์เฝ้าระวังหน่วยงาน',
+  'agency-manual': 'คู่มือปฏิบัติงานเจ้าหน้าที่',
   'gistda-history': 'ประวัติ PM2.5 รายชั่วโมง (GISTDA)',
   methodology: 'ที่มาและความน่าเชื่อถือ',
   admin: 'ศูนย์บำรุงรักษาและมอนิเตอร์ระบบ',
@@ -576,6 +596,17 @@ export function WorkspaceSidebar({
                   <span className="sidebar-nav-label">
                     <BookOpen size={17} />
                     {!desktopCollapsed && <span>ความน่าเชื่อถือ</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-nav-item ${activePage === 'agency-manual' ? 'active' : ''}`}
+                  onClick={() => go('agency-manual')}
+                  title="คู่มือเจ้าหน้าที่"
+                >
+                  <span className="sidebar-nav-label">
+                    <FileText size={17} />
+                    {!desktopCollapsed && <span>คู่มือเจ้าหน้าที่</span>}
                   </span>
                 </button>
 

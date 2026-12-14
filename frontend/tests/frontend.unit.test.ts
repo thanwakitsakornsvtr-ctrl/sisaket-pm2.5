@@ -93,19 +93,23 @@ test('Role-isolation guards separate officer workspace and admin maintenance por
 
   // Public routes remain accessible
   assert.equal(canAccessPage('public', null), true)
+  assert.equal(canAccessPage('manual', null), true)
   assert.equal(canAccessPage('methodology', null), true)
   assert.equal(canAccessPage('public', admin), true)
 
   // Officer operational pages: allowed for user, blocked for admin
   assert.equal(canAccessPage('map', null), false)
+  assert.equal(canAccessPage('agency-manual', null), false)
   assert.equal(canAccessPage('gistda-history', null), false)
   assert.equal(canAccessPage('overview', officer), true)
   assert.equal(canAccessPage('map', officer), true)
   assert.equal(canAccessPage('agency', officer), true)
+  assert.equal(canAccessPage('agency-manual', officer), true)
   assert.equal(canAccessPage('gistda-history', officer), true)
   assert.equal(canAccessPage('overview', admin), false)
   assert.equal(canAccessPage('map', admin), false)
   assert.equal(canAccessPage('agency', admin), false)
+  assert.equal(canAccessPage('agency-manual', admin), false)
   assert.equal(canAccessPage('gistda-history', admin), false)
 
   // Admin maintenance & dev tools: allowed for admin, blocked for officer

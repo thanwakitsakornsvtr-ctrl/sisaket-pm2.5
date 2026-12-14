@@ -1,0 +1,2164 @@
+{
+  "capturedAt": "2026-12-11T12:02:59.182Z",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "safeArea": {
+    "top": 68,
+    "bottom": 828
+  },
+  "runtimeErrors": [
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/cmuccdc/stations' (redirected from 'http://localhost:5174/api/cmuccdc/stations') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byAmphoe?pv_idn=33' (redirected from 'http://localhost:5174/api/gistda/getPm25byAmphoe?pv_idn=33') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byProvince' (redirected from 'http://localhost:5174/api/gistda/getPm25byProvince') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3317' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3317') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3322' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3322') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3304' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3304') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3308' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3308') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3307' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3307') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3305' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3305') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3311' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3311') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3319' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3319') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3312' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3312') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3318' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3318') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3306' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3306') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3321' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3321') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3309' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3309') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3314' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3314') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3310' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3310') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3313' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3313') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3320' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3320') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3315' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3315') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3301' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3301') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3316' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3316') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3302' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3302') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3303' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3303') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/cmuccdc/stations' (redirected from 'http://localhost:5174/api/cmuccdc/stations') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byAmphoe?pv_idn=33' (redirected from 'http://localhost:5174/api/gistda/getPm25byAmphoe?pv_idn=33') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byProvince' (redirected from 'http://localhost:5174/api/gistda/getPm25byProvince') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3305' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3305') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3317' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3317') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3304' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3304') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3307' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3307') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3308' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3308') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3322' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3322') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3318' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3318') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3311' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3311') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3312' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3312') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3319' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3319') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3321' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3321') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3306' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3306') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3309' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3309') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3313' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3313') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3320' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3320') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3310' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3310') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3315' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3315') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3314' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3314') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3303' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3303') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3302' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3302') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3316' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3316') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3301' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3301') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byAmphoe?pv_idn=33' (redirected from 'http://localhost:5174/api/gistda/getPm25byAmphoe?pv_idn=33') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byProvince' (redirected from 'http://localhost:5174/api/gistda/getPm25byProvince') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/cmuccdc/stations' (redirected from 'http://localhost:5174/api/cmuccdc/stations') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3307' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3307') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3317' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3317') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3305' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3305') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3308' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3308') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3322' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3322') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3304' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3304') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3306' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3306') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3311' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3311') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3319' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3319') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3312' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3312') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3318' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3318') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3321' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3321') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3313' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3313') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3314' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3314') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3315' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3315') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3309' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3309') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3310' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3310') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3320' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3320') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3302' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3302') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3301' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3301') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3316' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3316') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3303' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3303') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byProvince' (redirected from 'http://localhost:5174/api/gistda/getPm25byProvince') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byAmphoe?pv_idn=33' (redirected from 'http://localhost:5174/api/gistda/getPm25byAmphoe?pv_idn=33') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/cmuccdc/stations' (redirected from 'http://localhost:5174/api/cmuccdc/stations') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3308' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3308') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3322' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3322') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3304' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3304') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3305' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3305') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3307' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3307') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3317' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3317') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/cmuccdc/stations' (redirected from 'http://localhost:5174/api/cmuccdc/stations') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byProvince' (redirected from 'http://localhost:5174/api/gistda/getPm25byProvince') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byAmphoe?pv_idn=33' (redirected from 'http://localhost:5174/api/gistda/getPm25byAmphoe?pv_idn=33') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3319' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3319') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3311' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3311') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3312' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3312') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3321' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3321') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3318' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3318') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3306' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3306') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3308' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3308') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3317' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3317') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3322' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3322') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3307' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3307') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3304' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3304') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3305' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3305') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3314' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3314') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3309' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3309') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3320' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3320') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3315' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3315') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3310' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3310') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3313' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3313') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Access to fetch at 'http://localhost:8080/api/gistda/getPm25byTambon?ap_idn=3318' (redirected from 'http://localhost:5174/api/gistda/getPm25byTambon?ap_idn=3318') from origin 'http://localhost:5174' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "flow": "officer",
+      "type": "console.error",
+      "msg": "Failed to load resource: net::ERR_FAILED"
+    }
+  ],
+  "public": [
+    {
+      "file": "captures/public/01_home_hero.png",
+      "path": "/#/public",
+      "audit": {
+        "screenKey": "public/01_home_hero",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "วงกลมแสดงค่า PM2.5 ปัจจุบันและระดับคุณภาพอากาศ",
+          "x": 103,
+          "y": 236,
+          "width": 184,
+          "height": 184,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ปุ่มแชร์สรุปค่าฝุ่น",
+          "x": 40,
+          "y": 186,
+          "width": 84,
+          "height": 34,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "แผงข้อมูลลม อุณหภูมิ และแหล่งตรวจวัด",
+          "x": 57,
+          "y": 507,
+          "width": 276,
+          "height": 145,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "ช่องค้นหาพื้นที่และปุ่มตำแหน่งของฉัน",
+          "x": 16,
+          "y": 771,
+          "width": 358,
+          "height": 57,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/02_search_pin.png",
+      "path": "/#/public?area=330101",
+      "audit": {
+        "screenKey": "public/02_search_pin",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ปุ่มปักหมุดบ้าน",
+          "x": 40,
+          "y": 108,
+          "width": 97,
+          "height": 34,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ปุ่มปักหมุดที่ทำงาน",
+          "x": 145,
+          "y": 108,
+          "width": 116,
+          "height": 34,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ช่องค้นหาชื่อตำบล อำเภอ โรงเรียน หรือหมู่บ้าน",
+          "x": 16,
+          "y": 790,
+          "width": 358,
+          "height": 38,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/03_forecast_aqi.png",
+      "path": "/#/public?area=330101",
+      "audit": {
+        "screenKey": "public/03_forecast_aqi",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "แถบทางลัดพื้นที่ปักหมุด (บ้าน / ที่ทำงาน)",
+          "x": 16,
+          "y": 253,
+          "width": 358,
+          "height": 36,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ป้ายช่วงเวลาที่เหมาะสมที่สุด",
+          "x": 41,
+          "y": 463,
+          "width": 207,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "กราฟแนวโน้มย้อนหลัง 24 ชม. และพยากรณ์ +3 ชม.",
+          "x": 41,
+          "y": 507,
+          "width": 308,
+          "height": 89,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "การ์ดสรุปช่วงเวลาทำกิจกรรม",
+          "x": 41,
+          "y": 608,
+          "width": 308,
+          "height": 220,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/04_guidance_map.png",
+      "path": "/#/public?area=330101",
+      "audit": {
+        "screenKey": "public/04_guidance_map",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ปุ่มเลือกกลุ่มความเสี่ยง 5 กลุ่ม",
+          "x": 41,
+          "y": 418,
+          "width": 308,
+          "height": 130,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ปุ่มสลับดูครบทั้ง 5 กลุ่ม",
+          "x": 41,
+          "y": 374,
+          "width": 96,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "กล่องคำแนะนำการปฏิบัติตัวเฉพาะกลุ่ม",
+          "x": 41,
+          "y": 560,
+          "width": 308,
+          "height": 108,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "ปุ่มขยายแผนที่เรดาร์ 22 อำเภอแบบเต็มจอ",
+          "x": 270,
+          "y": 734,
+          "width": 79,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/05_map_drawer.png",
+      "path": "/#/public?area=330101",
+      "audit": {
+        "screenKey": "public/05_map_drawer",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ปุ่มปิดหน้าต่างแผนที่",
+          "x": 330,
+          "y": 135,
+          "width": 36,
+          "height": 36,
+          "allowBottomNav": false,
+          "allowTopHeader": true
+        },
+        {
+          "step": 2,
+          "label": "แผนที่เรดาร์ 22 อำเภอและจุดเครื่องวัดภาคพื้นดิน",
+          "x": 24,
+          "y": 224,
+          "width": 342,
+          "height": 322,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "รายการจัดอันดับค่าฝุ่นรายอำเภอ",
+          "x": 24,
+          "y": 562,
+          "width": 342,
+          "height": 280,
+          "allowBottomNav": true,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/06_mobile_menu.png",
+      "path": "/#/public?area=330101",
+      "audit": {
+        "screenKey": "public/06_mobile_menu",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "เมนูคุณภาพอากาศวันนี้",
+          "x": 87,
+          "y": 102,
+          "width": 287,
+          "height": 46,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "เมนูเข้าใจค่าฝุ่น & ลม",
+          "x": 87,
+          "y": 154,
+          "width": 287,
+          "height": 46,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "เมนูที่มาข้อมูล & ความน่าเชื่อถือ",
+          "x": 87,
+          "y": 206,
+          "width": 287,
+          "height": 46,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "ปุ่มสลับโหมดมืด/สว่างและทางเข้าเจ้าหน้าที่",
+          "x": 87,
+          "y": 792,
+          "width": 287,
+          "height": 36,
+          "allowBottomNav": true,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/07_learn_pm.png",
+      "path": "/#/learn?topic=pm",
+      "audit": {
+        "screenKey": "public/07_learn_pm",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ตัวเลือก 3 สถานการณ์ค่าฝุ่น (PM10 vs PM2.5)",
+          "x": 37,
+          "y": 229,
+          "width": 316,
+          "height": 194,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ปุ่มทดลองสวมหน้ากากป้องกัน",
+          "x": 52,
+          "y": 491,
+          "width": 286,
+          "height": 106,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ภาพจำลองทางเดินหายใจและอนุภาคฝุ่น",
+          "x": 52,
+          "y": 607,
+          "width": 286,
+          "height": 180,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/08_learn_wind.png",
+      "path": "/#/learn?topic=wind",
+      "audit": {
+        "screenKey": "public/08_learn_wind",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "แถบเลือก 3 หัวข้อการเรียนรู้",
+          "x": 37,
+          "y": 101,
+          "width": 316,
+          "height": 210,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "แถบเลื่อนปรับความเร็วลมจำลอง",
+          "x": 54,
+          "y": 358,
+          "width": 282,
+          "height": 71,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ปุ่มเลือกค่าลมตัวอย่างและค่าลมจริงศรีสะเกษ",
+          "x": 54,
+          "y": 445,
+          "width": 282,
+          "height": 72,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "ภาพจำลองการพัดกระจายฝุ่นตามความเร็วลม",
+          "x": 52,
+          "y": 636,
+          "width": 286,
+          "height": 180,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/public/09_methodology.png",
+      "path": "/#/methodology",
+      "audit": {
+        "screenKey": "public/09_methodology",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "สรุป 3 ขั้นตอนการทำงานของระบบ",
+          "x": 12,
+          "y": 68,
+          "width": 366,
+          "height": 181,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ปุ่มอัปเดตข้อมูลล่าสุด",
+          "x": 222,
+          "y": 367,
+          "width": 102,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "การ์ดแหล่งข้อมูลและเครดิตหน่วยงาน",
+          "x": 37,
+          "y": 427,
+          "width": 316,
+          "height": 336,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    }
+  ],
+  "officer": [
+    {
+      "file": "captures/officer/01_login.png",
+      "path": "/#/public",
+      "audit": {
+        "screenKey": "officer/01_login",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ช่องกรอกชื่อผู้ใช้ (Username)",
+          "x": 445,
+          "y": 371,
+          "width": 390,
+          "height": 38,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ช่องกรอกรหัสผ่าน (Password)",
+          "x": 445,
+          "y": 444,
+          "width": 390,
+          "height": 38,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ปุ่มเข้าสู่ระบบ",
+          "x": 445,
+          "y": 494,
+          "width": 390,
+          "height": 42,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/02_overview.png",
+      "path": "/#/overview",
+      "audit": {
+        "screenKey": "officer/02_overview",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "แถบเมนูด้านซ้ายสำหรับเจ้าหน้าที่",
+          "x": 2,
+          "y": 68,
+          "width": 243,
+          "height": 354,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "การ์ดสรุปค่า PM2.5 ภาพรวมจังหวัด (GISTDA)",
+          "x": 268,
+          "y": 88,
+          "width": 486,
+          "height": 307,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "แผงสอบทานข้ามแบบจำลอง (GISTDA vs CAMS) และพยากรณ์ 3 ชม.",
+          "x": 770,
+          "y": 88,
+          "width": 486,
+          "height": 307,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "แถบสรุปอำเภอและตำบลค่าฝุ่นสูงสุด/ต่ำสุด",
+          "x": 268,
+          "y": 411,
+          "width": 988,
+          "height": 88,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/03_overview_drilldown.png",
+      "path": "/#/overview?amphoe=3317",
+      "audit": {
+        "screenKey": "officer/03_overview_drilldown",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ปุ่มกลับหน้ารวมอำเภอ",
+          "x": 268,
+          "y": 237,
+          "width": 131,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ปุ่มเปิดพื้นที่นี้บนแผนที่ GIS",
+          "x": 554,
+          "y": 237,
+          "width": 92,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ช่องค้นหา ตัวเรียงลำดับ และสลับโหมดการ์ด/ตาราง",
+          "x": 770,
+          "y": 233,
+          "width": 486,
+          "height": 40,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "รายการค่าฝุ่นรายตำบล",
+          "x": 268,
+          "y": 291,
+          "width": 988,
+          "height": 485,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/04_map_live.png",
+      "path": "/#/map",
+      "audit": {
+        "screenKey": "officer/04_map_live",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [
+          {
+            "tag": "BUTTON",
+            "text": "NASA FIRMS54 จุดความร้อน",
+            "left": 1258,
+            "right": 1465
+          }
+        ],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "แถบเลือกแหล่งข้อมูลแผนที่ 6 แหล่ง",
+          "x": 260,
+          "y": 72,
+          "width": 1004,
+          "height": 46,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "แผงควบคุมขอบเขต สี Overlay และเลือกอำเภอ",
+          "x": 256,
+          "y": 139,
+          "width": 340,
+          "height": 292,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ปุ่มเปิดชั้นข้อมูล (เครื่องวัดจริง / ลม / จุดความร้อน)",
+          "x": 461,
+          "y": 380,
+          "width": 122,
+          "height": 38,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "แถบคำอธิบายสีและสัญลักษณ์บนแผนที่",
+          "x": 503,
+          "y": 672,
+          "width": 518,
+          "height": 112,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/05_map_detail.png",
+      "path": "/#/map?amphoe=3301",
+      "audit": {
+        "screenKey": "officer/05_map_detail",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [
+          {
+            "tag": "BUTTON",
+            "text": "NASA FIRMS54 จุดความร้อน",
+            "left": 1258,
+            "right": 1465
+          }
+        ],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ตัวเลือกอำเภอบนแผนที่และโหมดระดับตำบล",
+          "x": 269,
+          "y": 338,
+          "width": 314,
+          "height": 34,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "แผงรายละเอียดพื้นที่ด้านขวา (Map Detail Drawer)",
+          "x": 928,
+          "y": 139,
+          "width": 340,
+          "height": 577,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ปุ่มเปิดดูกราฟเส้นรายชั่วโมงพื้นที่นี้",
+          "x": 958,
+          "y": 604,
+          "width": 280,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/06_map_history.png",
+      "path": "/#/map?source=gistda&mode=history&range=48h&dt=2026-12-11T18%3A00%3A00.000Z&amphoe=3301",
+      "audit": {
+        "screenKey": "officer/06_map_history",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [
+          {
+            "tag": "BUTTON",
+            "text": "NASA FIRMS54 จุดความร้อน",
+            "left": 1258,
+            "right": 1465
+          }
+        ],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "สวิตช์สลับโหมด ล่าสุด (Live) / ย้อนหลังรายชม.",
+          "x": 1055,
+          "y": 75,
+          "width": 209,
+          "height": 41,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "ตัวเลือกรูปแบบสี (ความหนาแน่นสี / เกณฑ์ 5 ระดับ)",
+          "x": 269,
+          "y": 228,
+          "width": 238,
+          "height": 38,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "แถบควบคุมเวลาย้อนหลังและปุ่มเล่นอัตโนมัติ",
+          "x": 258,
+          "y": 702,
+          "width": 654,
+          "height": 84,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "แผงสรุปข้อมูลชั่วโมงที่เลือก",
+          "x": 945,
+          "y": 204,
+          "width": 306,
+          "height": 98,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/07_agency_alerts.png",
+      "path": "/#/agency?tab=alerts",
+      "audit": {
+        "screenKey": "officer/07_agency_alerts",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ปุ่มส่งออก CSV (อำเภอ/ตำบล) และพิมพ์ PDF",
+          "x": 894,
+          "y": 113,
+          "width": 337,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "แท็บย่อยศูนย์เฝ้าระวัง 3 มุมมอง",
+          "x": 293,
+          "y": 169,
+          "width": 520,
+          "height": 40,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ปุ่มเพิ่มพื้นที่เฝ้าระวัง (Watchlist)",
+          "x": 1105,
+          "y": 173,
+          "width": 126,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "รายการแจ้งเตือนค่าฝุ่นเกินเกณฑ์ที่รอรับทราบ",
+          "x": 268,
+          "y": 242,
+          "width": 988,
+          "height": 548,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/08_agency_drawer.png",
+      "path": "/#/agency?tab=alerts",
+      "audit": {
+        "screenKey": "officer/08_agency_drawer",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "เลือกระดับพื้นที่ (อำเภอ / ตำบล) และชื่อพื้นที่",
+          "x": 865,
+          "y": 178,
+          "width": 391,
+          "height": 62,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "กำหนดเกณฑ์แจ้งเตือน PM2.5 (µg/m³)",
+          "x": 865,
+          "y": 252,
+          "width": 391,
+          "height": 62,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ปุ่มบันทึกกฎเฝ้าระวัง",
+          "x": 1120,
+          "y": 415,
+          "width": 136,
+          "height": 36,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/09_agency_history.png",
+      "path": "/#/agency?tab=history",
+      "audit": {
+        "screenKey": "officer/09_agency_history",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ตัวเลือกพื้นที่และช่วงเวลาย้อนหลัง (24 ชม. / 7 วัน / 30 วัน)",
+          "x": 293,
+          "y": 297,
+          "width": 134,
+          "height": 40,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "กราฟแนวโน้ม PM2.5 จากฐานข้อมูล SQLite",
+          "x": 293,
+          "y": 353,
+          "width": 436,
+          "height": 324,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ตาราง 10 อันดับอำเภอค่าฝุ่นสูงสุดและลม",
+          "x": 770,
+          "y": 242,
+          "width": 486,
+          "height": 548,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/10_agency_hotspots.png",
+      "path": "/#/agency?tab=hotspots",
+      "audit": {
+        "screenKey": "officer/10_agency_hotspots",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "ตัวกรองขอบเขตพื้นที่ (ศรีสะเกษ / ประเทศไทย / ทั้งโลก) และช่วงเวลา",
+          "x": 293,
+          "y": 187,
+          "width": 594,
+          "height": 40,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "คู่มืออ่านค่ากำลังความร้อน (FRP) และความเชื่อมั่น (Confidence)",
+          "x": 293,
+          "y": 308,
+          "width": 938,
+          "height": 198,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "สถานะการเชื่อมต่อ NASA FIRMS และรายการจุดความร้อน",
+          "x": 268,
+          "y": 132,
+          "width": 988,
+          "height": 658,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/11_gistda_history.png",
+      "path": "/#/gistda-history?level=province&area=33&range=48h",
+      "audit": {
+        "screenKey": "officer/11_gistda_history",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "แท็บเลือกระดับพื้นที่ (ทั้งจังหวัด / รายอำเภอ / รายตำบล)",
+          "x": 268,
+          "y": 88,
+          "width": 234,
+          "height": 40,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "แท็บเลือกช่วงเวลาย้อนหลัง (24 ชม. / 48 ชม. / 7 วัน / ทั้งหมด)",
+          "x": 510,
+          "y": 88,
+          "width": 246,
+          "height": 40,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 3,
+          "label": "ปุ่มส่งออกข้อมูลกราฟเป็น CSV",
+          "x": 1155,
+          "y": 92,
+          "width": 101,
+          "height": 32,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 4,
+          "label": "กราฟเส้น PM2.5 รายชั่วโมงเฉพาะข้อมูล GISTDA",
+          "x": 268,
+          "y": 267,
+          "width": 988,
+          "height": 499,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    },
+    {
+      "file": "captures/officer/12_methodology.png",
+      "path": "/#/methodology",
+      "audit": {
+        "screenKey": "officer/12_methodology",
+        "path": "/",
+        "overflowX": false,
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "brokenImages": [],
+        "clippedElements": [],
+        "bottomNavWrapped": []
+      },
+      "boxes": [
+        {
+          "step": 1,
+          "label": "แถบเปรียบเทียบค่าฝุ่นล่าสุดข้าม 4 แหล่งข้อมูลหลัก",
+          "x": 306,
+          "y": 77,
+          "width": 912,
+          "height": 91,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        },
+        {
+          "step": 2,
+          "label": "การ์ดรวบรวมข้อมูลต้นทาง 4 แหล่งหลัก (STAGE 01)",
+          "x": 306,
+          "y": 200,
+          "width": 912,
+          "height": 590,
+          "allowBottomNav": false,
+          "allowTopHeader": false
+        }
+      ]
+    }
+  ]
+}
